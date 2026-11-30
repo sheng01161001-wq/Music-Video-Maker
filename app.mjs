@@ -1,10 +1,10 @@
 // 音樂影片產生器：主流程
-import * as AU from './audio.mjs';
-import * as AL from './align.mjs';
-import { Scene, makeBg, autoCover, loadFonts } from './draw.mjs';
-import { writeCopy, translate, basicCopy } from './copy.mjs';
+import * as AU from './audio.mjs?v=1.1';
+import * as AL from './align.mjs?v=1.1';
+import { Scene, makeBg, autoCover, loadFonts } from './draw.mjs?v=1.1';
+import { writeCopy, translate, basicCopy } from './copy.mjs?v=1.1';
 
-const VERSION = '1.0';
+const VERSION = '1.1';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, pvTall: false, tap: -1, autoEn: '' };
@@ -17,6 +17,8 @@ const prog = (msg, p) => { $('prog').hidden = false; $('msg').textContent = msg 
 const songName = () => $('title').value.trim() || '我的歌';
 const safe = s => s.replace(/[\\/:*?"<>|]/g, '_');
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+// 瀏覽器丟出來的英文錯誤換成看得懂的話
+const zh = e => { const m = e?.message || String(e); return /[一-鿿]/.test(m) ? m : /memory|buffer|device|gpu|lost|alloc/i.test(m) ? '顯示卡或記憶體不夠，請關掉其他程式再試一次' : /quota|space/i.test(m) ? '硬碟空間不夠' : /fetch|network|load/i.test(m) ? '網路不穩，請再試一次' : '程式出了狀況，請重新整理網頁再試一次'; };
 class Stop extends Error { }
 const check = () => { if (S.stop) throw new Stop('已停止'); };
 
@@ -36,7 +38,7 @@ $('logoFile').onchange = async e => {
 };
 $('btnLogoX').onclick = async () => { await setLogo(null); try { await kv('readwrite', s => s.delete('logo')); } catch { } };
 for (const k of ['artist', 'suffix', 'gkey', 'lang']) { const v = LS.getItem('mv.' + k); if (v != null) $(k).value = v; $(k).addEventListener('change', () => { LS.setItem('mv.' + k, $(k).value); pvDirty(); }); }
-for (const k of ['oYT', 'oDY', 'oCH', 'oLoud']) { const v = LS.getItem('mv.' + k); if (v != null) $(k).checked = v === '1'; $(k).addEventListener('change', () => LS.setItem('mv.' + k, $(k).checked ? '1' : '0')); }
+for (const k of ['oYT', 'oDY', 'oCH', 'oKTV', 'oKTVV', 'oLoud']) { const v = LS.getItem('mv.' + k); if (v != null) $(k).checked = v === '1'; $(k).addEventListener('change', () => LS.setItem('mv.' + k, $(k).checked ? '1' : '0')); }
 $('english').addEventListener('change', () => { if (S.cues.length && !S.busy) { english(); showEditor(); edited(); } });
 $('title').addEventListener('input', () => pvDirty());
 $('btnHelp').onclick = () => $('help').showModal();
@@ -49,7 +51,7 @@ async function take(list) {
   $('btnGo').disabled = $('btnSub').disabled = $('btnRender').disabled = true;
   const fs = [...list], a = fs.find(f => AUDIO.test(f.name) || f.type.startsWith('audio/'));
   if (a) {   // 換新歌：上一首的東西全部清掉
-    Object.assign(S, { file: a, audio: null, spec: null, cues: [], lines: [], cover: null, srt: null, copy: null, autoEn: '', heard: null, usedLy: '' });
+    Object.assign(S, { file: a, audio: null, spec: null, cues: [], lines: [], cover: null, srt: null, copy: null, ktv: null, autoEn: '', heard: null, usedLy: '' });
     $('title').value = a.name.replace(/\.[^.]+$/, ''); $('lyrics').value = $('english').value = ''; $('s3').hidden = true; $('log').replaceChildren(); clearOuts(); stopTap(); $('au').pause(); $('au').removeAttribute('src');
   }
   for (const f of fs) {
@@ -66,7 +68,7 @@ async function take(list) {
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=1.1');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) { const b = new Blob([im.data], { type: im.mimeType }); S.cover = await bmp(b); S.coverUrl = URL.createObjectURL(b); }
     inp.dispose?.();
@@ -188,9 +190,9 @@ async function ai() {
   if (key && S.cues.length) {
     try {
       if ($('lang').value !== 'en' && !S.cues.some(c => c.en)) { prog('翻成英文'); const en = await translate(key, info, S.cues.map(c => c.text)); check(); S.cues.forEach((c, i) => c.en = en[i] || ''); $('english').value = S.cues.map(c => `${c.text} | ${c.en}`).join('\n'); log('英文翻好了'); saveCues(); }
-    } catch (e) { if (e instanceof Stop) throw e; log('翻英文失敗，這次不放英文：' + e.message, true); }
+    } catch (e) { if (e instanceof Stop) throw e; log('翻英文失敗，這次不放英文：' + zh(e), true); }
     check();
-    try { prog('寫文案'); S.copy = { ...await writeCopy(key, info, S.cues, S.lines), who: who() }; check(); log('文案寫好了'); return; } catch (e) { if (e instanceof Stop) throw e; log('寫文案失敗，改用基本版：' + e.message, true); }
+    try { prog('寫文案'); S.copy = { ...await writeCopy(key, info, S.cues, S.lines), who: who() }; check(); log('文案寫好了'); return; } catch (e) { if (e instanceof Stop) throw e; log('寫文案失敗，改用基本版：' + zh(e), true); }
   }
   S.copy = basicCopy(info, S.cues, S.lines);
 }
@@ -204,7 +206,7 @@ function renderOne(job) {
       d.error ? no(new Error(d.error)) : ok(d);
     };
     w.onerror = e => { w.terminate(); S.worker = null; no(new Error('出片程式開不起來 ' + (e.message || ''))); };
-    const { W, H } = job, { bg, accent } = makeBg(W, H, bgOpt()), m = S.mast;
+    const { W, H } = job, { bg, accent } = makeBg(W, H, bgOpt()), m = job.audio || S.mast;
     const img = bg.transferToImageBitmap();
     w.postMessage({ W, H, bg: img, accent, cues: S.cues.map(c => ({ ...c })), spec: S.spec, total: S.audio.dur, L: m.L, R: m.R, start: job.start, dur: job.dur, fade: job.fade }, [img]);
   });
@@ -218,12 +220,30 @@ function loudest(n) { // 純音樂：找最大聲的一段
   const y = S.audio.mono, p = []; for (let i = 0; i < S.audio.dur; i++) { let s = 0; for (let k = i * AU.SR; k < Math.min(y.length, (i + 1) * AU.SR); k += 8) s += y[k] * y[k]; p.push(s); }
   let best = 0, bs = -1; for (let i = 0; i + n <= p.length; i++) { const s = p.slice(i, i + Math.floor(n)).reduce((a, b) => a + b, 0); if (s > bs) { bs = s; best = i; } } return best;
 }
+// KTV 伴奏：同一首歌只算一次
+function ktvOnce() {
+  if (S.ktv) return Promise.resolve(S.ktv);
+  return new Promise((ok, no) => {
+    const w = new Worker(new URL('./ktv.worker.mjs?v=' + VERSION, import.meta.url), { type: 'module' }), t0 = performance.now(); S.worker = w; S.workerNo = no;
+    const end = () => { w.terminate(); if (S.worker === w) S.worker = null; };
+    prog('準備去人聲', 0);
+    w.onmessage = ({ data: d }) => {
+      if (d.load != null) prog(`下載去人聲模型（只有第一次）${(d.load / 1e6).toFixed(0)}／${(d.size / 1e6).toFixed(0)} MB`, d.size ? d.load / d.size : 0);
+      else if (d.error) { end(); no(new Error(d.error)); }
+      else if (d.done) { end(); S.ktv = d.done; log(`KTV 伴奏好了，花 ${mmss((performance.now() - t0) / 1000)}（音量 ${d.done.lufs.toFixed(1)} LUFS）`); ok(S.ktv); }
+      else prog(d.msg || '去主唱、留和聲', d.p ?? 0);
+    };
+    w.onerror = e => { end(); no(new Error('去人聲程式開不起來，請確認網路 ' + (e.message || ''))); };
+    w.postMessage({ L: S.audio.L, R: S.audio.R });
+  });
+}
 async function makeVideos() {
   const jobs = [], T = S.audio.dur, n = safe(songName());
   if ($('oYT').checked) jobs.push({ label: 'YouTube 影片', W: 1920, H: 1080, start: 0, dur: T, name: `${n}_YT_16x9.mp4` });
   if ($('oDY').checked) jobs.push({ label: '抖音整首', W: 1080, H: 1920, start: 0, dur: T, name: `${n}_抖音_9x16.mp4` });
   if ($('oCH').checked) { const [st, d] = chorusSpan(); jobs.push({ label: '抖音副歌', W: 1080, H: 1920, start: st, dur: d, fade: true, name: `${n}_抖音_副歌.mp4`, cover: `${n}_抖音_副歌_封面.jpg` }); }
-  if (!jobs.length) throw new Error('請至少勾一種影片');
+  const wantK = $('oKTV').checked, wantV = $('oKTVV').checked;
+  if (!jobs.length && !wantK && !wantV) throw new Error('請至少勾一種要做的東西');
   if ($('oLoud').checked) {
     if (!S.audio.mast) { prog('調整音量'); await new Promise(r => setTimeout(r, 30)); S.audio.mast = AU.master(S.audio.L, S.audio.R); log(`音量 ${S.audio.mast.before.toFixed(1)} → ${S.audio.mast.after.toFixed(1)} LUFS`); }
     S.mast = S.audio.mast;
@@ -231,6 +251,14 @@ async function makeVideos() {
   clearOuts(); $('s4').hidden = false;
   if (S.cues.length) { addOut(`${n}_字幕.srt`, new Blob([AL.makeSrt(S.cues)], { type: 'text/plain' })); if (S.cues.some(c => c.en)) addOut(`${n}_英文字幕.srt`, new Blob([AL.makeSrt(S.cues, 'en')], { type: 'text/plain' })); }
   if (S.copy) { addOut(`${n}_YT文案.txt`, new Blob([S.copy.yt], { type: 'text/plain' }), S.copy.yt); addOut(`${n}_抖音文案.txt`, new Blob([S.copy.dy], { type: 'text/plain' }), S.copy.dy); }
+  if (wantK || wantV) {
+    check(); killAsr();   // 先把聽歌佔用的顯示卡記憶體放掉
+    try {
+      const k = await ktvOnce();
+      if (wantK) { addOut(`${n}_KTV伴奏_和聲多.mp3`, k.back); addOut(`${n}_主唱人聲.mp3`, k.lead); if (S.cues.length) addOut(`${n}.lrc`, new Blob([AL.makeLrc(S.cues, songName(), $('artist').value.trim())], { type: 'text/plain' })); }
+      if (wantV) jobs.push({ label: 'KTV 影片', W: 1920, H: 1080, start: 0, dur: T, name: `${n}_KTV_16x9.mp4`, audio: k });
+    } catch (e) { if (e instanceof Stop) throw e; console.error(e); log('KTV 伴奏沒做成，其他照做：' + zh(e), true); S.partial = true; }
+  }
   for (const j of jobs) {
     check(); const t0 = performance.now(), r = await renderOne(j);
     addOut(j.name, new Blob([r.done], { type: 'video/mp4' })); if (j.cover) addOut(j.cover, r.cover);
@@ -243,8 +271,8 @@ async function run(fn) {
   if (S.busy) return; S.busy = true; S.stop = false; let lock = null; stopTap();
   const btns = ['btnGo', 'btnSub', 'btnRender', 'btnRelisten'].map($); btns.forEach(b => b.disabled = true); $('btnStop').hidden = false;
   try { lock = await navigator.wakeLock?.request('screen'); } catch { }
-  try { await S.tables; await fn(); prog('全部完成 🎉', 1); }
-  catch (e) { if (e instanceof Stop) prog('已停止', 0); else { console.error(e); log(e.message || String(e), true); prog('沒有做完，原因看下面紅字', 0); } }
+  try { await S.tables; S.partial = false; await fn(); prog(S.partial ? '做完了，但有一項沒做成，看下面紅字' : '全部完成 🎉', 1); }
+  catch (e) { if (e instanceof Stop) prog('已停止', 0); else { console.error(e); log(zh(e), true); prog('沒有做完，原因看下面紅字', 0); } }
   finally { killAsr(); S.busy = false; btns.forEach(b => b.disabled = !S.file); $('btnStop').hidden = true; lock?.release?.().catch(() => { }); }
 }
 $('btnStop').onclick = () => { S.stop = true; killAsr(); if (S.worker) { S.worker.terminate(); S.worker = null; S.workerNo?.(new Stop('已停止')); } };
@@ -325,7 +353,8 @@ addEventListener('keydown', e => {
 function clearOuts() { S.outs.forEach(o => URL.revokeObjectURL(o.url)); S.outs = []; $('outs').replaceChildren(); $('s4').hidden = true; }
 function addOut(name, blob, text) {
   const url = URL.createObjectURL(blob), d = document.createElement('div'); d.className = 'out'; S.outs.push({ name, blob, url });
-  if (/mp4$/.test(name)) { const v = document.createElement('video'); v.src = url; v.controls = true; v.preload = 'metadata'; d.append(v); }
+  if (/mp3$/.test(name)) { const v = document.createElement('audio'); v.src = url; v.controls = true; v.preload = 'metadata'; d.append(v); }
+  else if (/mp4$/.test(name)) { const v = document.createElement('video'); v.src = url; v.controls = true; v.preload = 'metadata'; d.append(v); }
   else if (/jpg$/.test(name)) { const i = new Image(); i.src = url; d.append(i); }
   else if (text) { const t = document.createElement('textarea'); t.value = text; t.readOnly = true; d.append(t); const b = document.createElement('button'); b.textContent = '複製'; b.className = 'ghost'; b.onclick = async () => { await navigator.clipboard.writeText(text); b.textContent = '已複製'; setTimeout(() => b.textContent = '複製', 1500); }; d.append(b, ' '); }
   const a = document.createElement('a'); a.href = url; a.download = name; a.textContent = `⬇ ${name}（${blob.size > 1e6 ? (blob.size / 1e6).toFixed(1) + ' MB' : Math.ceil(blob.size / 1000) + ' KB'}）`; d.append(a); $('outs').append(d);

@@ -1,7 +1,7 @@
 // 出片（背景工作）：一格一格畫 → 壓成 MP4
-import { Scene, loadFonts } from './draw.mjs';
-import { SR, FPS } from './audio.mjs';
-import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs';
+import { Scene, loadFonts } from './draw.mjs?v=1.1';
+import { SR, FPS } from './audio.mjs?v=1.1';
+import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=1.1';
 
 self.onmessage = async ({ data: o }) => {
   try {

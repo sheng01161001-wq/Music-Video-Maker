@@ -1,9 +1,7 @@
 // 聽歌（背景工作）：Whisper 語音辨識，全部在自己電腦跑，音檔不會上傳
 import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 
-// 模型存進瀏覽器自己的檔案區（大檔案放一般快取有時會失敗），下次不用再下載
-const dir = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('mv-models', { create: true });
-const nameOf = k => String(k?.url || k).replace(/[^a-z0-9._-]/gi, '_').slice(-180);
+import { dir, nameOf, getFile, save, download } from './models.mjs?v=1.1';
 env.allowLocalModels = false; env.useBrowserCache = false;
 // 不能寫成頂層 await：會漏掉主程式第一個訊息
 const ready = (async () => {
@@ -11,7 +9,7 @@ const ready = (async () => {
   await dir(); env.useCustomCache = true;
   env.customCache = {
     async match(k) {
-      try { const f = await (await (await dir()).getFileHandle(nameOf(k))).getFile(); if (!f.size) return; return new Response(f, { headers: { 'content-length': String(f.size) } }); } catch { }
+      const f = await getFile(k); if (f) return new Response(f, { headers: { 'content-length': String(f.size) } });
     },
     async put(k, res) {
       try { await save(nameOf(k), res); } catch (e) { console.warn('模型沒存起來', e.message); }
@@ -20,14 +18,6 @@ const ready = (async () => {
  } catch { env.useBrowserCache = true; }
 })();
 
-async function save(n, res, onBytes) {
-  const d = await dir(), h = await d.getFileHandle(n + '.part', { create: true }), acc = await h.createSyncAccessHandle();
-  let at = 0;
-  try { acc.truncate(0); const rd = res.body.getReader(); for (; ;) { const { done, value } = await rd.read(); if (done) break; at += acc.write(value, { at }); onBytes?.(at); } acc.flush(); } finally { acc.close(); }
-  const len = +(res.headers.get('content-length') || 0);
-  if (len && !res.headers.get('content-encoding') && len !== at) { await d.removeEntry(n + '.part'); throw new Error('下載不完整'); }
-  await h.move(n);
-}
 // 大檔案自己邊下載邊存（一次塞整包給瀏覽器會存不進去）
 async function prefetch(model, names) {
   if (!env.useCustomCache) return;
@@ -35,9 +25,7 @@ async function prefetch(model, names) {
     const url = `https://huggingface.co/${model}/resolve/main/onnx/${f}`;
     try {
       if (await env.customCache.match(url)) continue;
-      const r = await fetch(url); if (!r.ok) continue;
-      const size = +(r.headers.get('content-length') || 0); let last = 0;
-      await save(nameOf(url), r, n => { if (n - last > 3e6) { last = n; postMessage({ load: n, size, dl: true }); } });
+      await download(url);
     } catch (e) { console.warn('先下載失敗', e.message); }
   }
 }

@@ -1,0 +1,104 @@
+// KTV 伴奏（背景工作）：去主唱、留和聲 → MP3。模型同 karaoke 資料夾的「和聲多」（Mel-Band RoFormer Karaoke，aufr33/viperx）
+import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.bundle.min.mjs';
+import { mp3 } from './mp3.mjs?v=1.1';
+import { getFile, download } from './models.mjs?v=1.1';
+import { lufs, limit } from './audio.mjs?v=1.1';
+
+const REPOS = ['Acapellas', 'Project42'], SIZE = 460432035;
+const urlOf = r => `https://huggingface.co/${r}/mel-band-roformer-karaoke-webgpu/resolve/main/model_fp16.onnx`;
+const N = 2048, HOP = 441, BINS = 1025, CHUNK = 352800, FRAMES = CHUNK / HOP + 1;
+
+async function model() {
+  let err;
+  for (const r of REPOS) { const f = await getFile(urlOf(r)); if (f?.size === SIZE) return f; }
+  for (const r of REPOS) {
+    try { await download(urlOf(r)); const f = await getFile(urlOf(r)); if (f?.size === SIZE) return f; err = new Error('檔案大小不對'); } catch (e) { err = e; }
+  }
+  throw new Error('去人聲模型下載失敗，請確認網路和硬碟空間：' + err.message);
+}
+
+// ---------- FFT ----------
+const COS = new Float64Array(N / 2), SIN = new Float64Array(N / 2), WIN = new Float64Array(N), REV = new Uint32Array(N);
+for (let i = 0; i < N / 2; i++) { COS[i] = Math.cos(2 * Math.PI * i / N); SIN[i] = Math.sin(2 * Math.PI * i / N); }
+for (let i = 0; i < N; i++) { WIN[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N); let r = 0; for (let b = 0; b < 11; b++) r |= ((i >> b) & 1) << (10 - b); REV[i] = r; }
+function fft(re, im) {
+  for (let i = 0; i < N; i++) { const j = REV[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (let len = 2; len <= N; len <<= 1) {
+    const h = len >> 1, st = N / len;
+    for (let i = 0; i < N; i += len) for (let k = 0; k < h; k++) {
+      const c = COS[k * st], s = -SIN[k * st], u = i + k, v = u + h, xr = re[v] * c - im[v] * s, xi = re[v] * s + im[v] * c;
+      re[v] = re[u] - xr; im[v] = im[u] - xi; re[u] += xr; im[u] += xi;
+    }
+  }
+}
+const re = new Float64Array(N), im = new Float64Array(N);
+const refl = i => i < 0 ? -i : i >= CHUNK ? 2 * (CHUNK - 1) - i : i;
+/** 左右聲道合成一個複數 FFT；輸出排法照模型說明 t*4100 + (2*freq+ch)*2 + 實/虛 */
+function stft(l, r, out) {
+  for (let t = 0; t < FRAMES; t++) {
+    const p = t * HOP - N / 2;
+    for (let i = 0; i < N; i++) { const k = refl(p + i), w = WIN[i]; re[i] = l[k] * w; im[i] = r[k] * w; }
+    fft(re, im);
+    for (let k = 0, o = t * BINS * 4; k < BINS; k++, o += 4) {
+      const n = (N - k) % N, a = re[k], b = im[k], c = re[n], d = im[n];
+      out[o] = (a + c) / 2; out[o + 1] = (b - d) / 2; out[o + 2] = (b + d) / 2; out[o + 3] = (c - a) / 2;
+    }
+  }
+}
+const norm = new Float64Array(CHUNK + N);
+for (let t = 0; t < FRAMES; t++) for (let i = 0; i < N; i++) norm[t * HOP + i] += WIN[i] * WIN[i];
+/** 頻譜乘上遮罩再轉回聲音 → 主唱 */
+function istft(X, M, ol, or) {
+  const L = new Float64Array(CHUNK + N), R = new Float64Array(CHUNK + N);
+  for (let t = 0; t < FRAMES; t++) {
+    for (let k = 0; k < BINS; k++) {
+      const o = t * BINS * 4 + k * 4, ml = (2 * k * FRAMES + t) * 2, mr = ((2 * k + 1) * FRAMES + t) * 2;
+      const lr = X[o] * M[ml] - X[o + 1] * M[ml + 1], li = X[o] * M[ml + 1] + X[o + 1] * M[ml];
+      const rr = X[o + 2] * M[mr] - X[o + 3] * M[mr + 1], ri = X[o + 2] * M[mr + 1] + X[o + 3] * M[mr];
+      const edge = k === 0 || k === N / 2;
+      // Z = L + iR；反轉換用「取共軛再做一次正轉換」
+      re[k] = lr - (edge ? 0 : ri); im[k] = -((edge ? 0 : li) + rr);
+      if (!edge) { re[N - k] = lr + ri; im[N - k] = -(rr - li); }
+    }
+    fft(re, im);
+    for (let i = 0, p = t * HOP; i < N; i++, p++) { const w = WIN[i] / N; L[p] += re[i] * w; R[p] -= im[i] * w; }
+  }
+  for (let i = 0; i < CHUNK; i++) { const n = norm[i + N / 2] || 1; ol[i] = L[i + N / 2] / n; or[i] = R[i + N / 2] / n; }
+}
+
+async function split(sess, L, R) {
+  const n = L.length, step = CHUNK / 2, vl = new Float32Array(n), vr = new Float32Array(n), wt = new Float32Array(n), w = new Float32Array(CHUNK);
+  for (let i = 0; i < CHUNK; i++) w[i] = 0.001 + 0.5 - 0.5 * Math.cos(2 * Math.PI * (i + 0.5) / CHUNK);
+  const cl = new Float32Array(CHUNK), cr = new Float32Array(CHUNK), ol = new Float32Array(CHUNK), or = new Float32Array(CHUNK), X = new Float32Array(FRAMES * BINS * 4);
+  const total = Math.max(1, Math.ceil((n - CHUNK) / step) + 1);
+  for (let c = 0; c < total; c++) {
+    const s = c * step; cl.fill(0); cr.fill(0); cl.set(L.subarray(s, s + CHUNK)); cr.set(R.subarray(s, s + CHUNK));
+    stft(cl, cr, X);
+    const inp = new ort.Tensor('float32', X, [1, FRAMES, BINS * 4]), res = await sess.run({ [sess.inputNames[0]]: inp }), out = res[sess.outputNames[0]];
+    istft(X, out.data, ol, or); out.dispose?.();
+    if (c === 0) { for (let i = 0; i < CHUNK; i += 97) if (!isFinite(ol[i])) throw new Error('顯示卡算出來的結果不對'); }
+    for (let i = 0, e = Math.min(CHUNK, n - s); i < e; i++) { vl[s + i] += ol[i] * w[i]; vr[s + i] += or[i] * w[i]; wt[s + i] += w[i]; }
+    postMessage({ p: (c + 1) / total });
+  }
+  for (let i = 0; i < n; i++) { vl[i] /= wt[i]; vr[i] /= wt[i]; }
+  return [vl, vr];
+}
+
+onmessage = async ({ data: { L, R } }) => {
+  try {
+    const ad = await navigator.gpu?.requestAdapter().catch(() => null);
+    if (!ad || ad.info?.isFallbackAdapter || !ad.features.has('shader-f16')) throw new Error('這台電腦的顯示卡不支援去人聲');
+    const f = await model();
+    postMessage({ msg: '啟動去人聲，約一分鐘' });
+    const sess = await ort.InferenceSession.create(new Uint8Array(await f.arrayBuffer()), { executionProviders: ['webgpu'], graphOptimizationLevel: 'all' });
+    const [vl, vr] = await split(sess, L, R);
+    // 伴奏 = 原曲 − 主唱；兩個用同樣的音量（伴奏約 -14，留空間給人唱）
+    const bl = new Float32Array(L.length), br = new Float32Array(L.length);
+    for (let i = 0; i < L.length; i++) { bl[i] = L[i] - vl[i]; br[i] = R[i] - vr[i]; }
+    const l0 = lufs(bl, br), gain = 10 ** (Math.max(-20, Math.min(20, isFinite(l0) ? -14 - l0 : 0)) / 20);
+    const [BL, BR] = limit(bl, br, gain), [VL, VR] = limit(vl, vr, gain);
+    const back = mp3(BL, BR, p => postMessage({ p: p / 2, msg: '存成 MP3' })), lead = mp3(VL, VR, p => postMessage({ p: 0.5 + p / 2, msg: '存成 MP3' }));
+    const after = lufs(BL, BR);
+    postMessage({ done: { L: BL, R: BR, back, lead, lufs: after } }, [BL.buffer, BR.buffer]);
+  } catch (e) { console.error(e); postMessage({ error: e.message || String(e) }); }
+};

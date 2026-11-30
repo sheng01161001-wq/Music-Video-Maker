@@ -52,7 +52,7 @@ export function lufs(L, R) {
 }
 
 /** 放大＋預看 5ms 限幅器（峰值不超過 lim） */
-function limit(L, R, gain, lim = 0.84) {
+export function limit(L, R, gain, lim = 0.84) {
   const n = L.length, look = Math.round(SR * 0.005), rel = Math.exp(-1 / (SR * 0.08));
   const oL = new Float32Array(n), oR = new Float32Array(n);
   const need = i => { const p = Math.max(Math.abs(L[i]), Math.abs(R[i])) * gain; return p > lim ? lim / p : 1; };

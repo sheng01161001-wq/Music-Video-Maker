@@ -175,6 +175,14 @@ const p2 = (n, w = 2) => String(n).padStart(w, '0');
 export function srtTime(t) { const ms = Math.max(0, Math.round(t * 1000)); return `${p2(Math.floor(ms / 3600000))}:${p2(Math.floor(ms / 60000) % 60)}:${p2(Math.floor(ms / 1000) % 60)},${p2(ms % 1000, 3)}`; }
 export const makeSrt = (cues, key = 'text') => cues.filter(c => c[key]).map((c, i) => `${i + 1}\n${srtTime(c.s)} --> ${srtTime(c.e)}\n${c[key]}\n`).join('\n');
 
+/** KTV 歌詞檔：間奏超過 5 秒就清掉上一句 */
+export function makeLrc(cues, title, artist) {
+  const ts = t => { const c = Math.max(0, Math.round(t * 100)); return `[${p2(Math.floor(c / 6000))}:${p2(Math.floor(c / 100) % 60)}.${p2(c % 100)}]`; };
+  const out = [`[ti:${title}]`]; if (artist) out.push(`[ar:${artist}]`);
+  cues.forEach((c, i) => { if (!c.text) return; out.push(ts(c.s) + c.text); if (!cues[i + 1] || cues[i + 1].s - c.e > 5) out.push(ts(c.e)); });
+  return out.join('\r\n') + '\r\n';
+}
+
 /** 「中文 | English」一行一句，依序對上去 */
 export function attachEnglish(cues, txt) {
   const pairs = txt.replace(/\r/g, '').split('\n').filter(l => /[|｜]/.test(l)).map(l => { const k = l.search(/[|｜]/); return [tokens(l.slice(0, k)).join(''), l.slice(k + 1).trim()]; });
