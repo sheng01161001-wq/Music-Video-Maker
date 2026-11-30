@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>音樂影片產生器</title>
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#12141f">
+<link rel="stylesheet" href="style.css?v=1.0">
+</head>
+<body>
+<header><h1>🎵 音樂影片產生器</h1><span id="ver"></span><span class="sp"></span><button id="btnHelp" class="ghost">使用說明</button></header>
+<main>
+<section id="warn" class="card bad" hidden></section>
+
+<section class="card" id="s1">
+  <h2><b>1</b> 丟檔案</h2>
+  <label id="drop" tabindex="0">
+    <input id="files" type="file" multiple accept="audio/*,image/*,.txt,.srt,.wav,.mp3,.m4a,.flac,.ogg">
+    <strong>把音檔拖進來，或點這裡選</strong>
+    <span>可以一起丟：音檔＋封面照片＋歌詞（.txt）＋字幕（.srt，有就不用聽歌）</span>
+  </label>
+  <div id="got"></div>
+  <div class="grid">
+    <label>歌名<input id="title" placeholder="會自動抓檔名"></label>
+    <label>歌手<input id="artist" placeholder="會記住，下次不用再打"></label>
+    <label>LOGO（可不放，會記住）<span class="row"><button type="button" id="btnLogo" class="ghost">選 LOGO 圖</button><img id="logoImg" alt="" hidden><button type="button" id="btnLogoX" class="ghost" hidden>移除</button></span></label>
+    <label>LOGO 後面的字<input id="suffix" placeholder="例如 Music，可留空"></label>
+  </div>
+  <div class="two">
+    <label>歌詞（貼上 Suno 歌詞，字幕才會準；沒有就空著讓程式自己聽）<textarea id="lyrics" rows="9" spellcheck="false"></textarea></label>
+    <label>英文翻譯（可不填，一行一句「中文 | English」）<textarea id="english" rows="9" spellcheck="false" placeholder="填了 Gemini 金鑰會自動翻"></textarea></label>
+  </div>
+</section>
+
+<section class="card" id="s2">
+  <h2><b>2</b> 要做哪些</h2>
+  <div class="checks">
+    <label><input type="checkbox" id="oYT" checked> YouTube 整首（橫式）</label>
+    <label><input type="checkbox" id="oDY" checked> 抖音整首（直式）</label>
+    <label><input type="checkbox" id="oCH" checked> 抖音副歌片段</label>
+    <label><input type="checkbox" id="oLoud" checked> 音量拉到一般流行歌的響度</label>
+    <label><input type="checkbox" id="oNoSub"> 純音樂，不要字幕</label>
+    <label>唱什麼語言 <select id="lang"><option value="zh">中文</option><option value="en">英文</option><option value="ja">日文</option><option value="ko">韓文</option></select></label>
+  </div>
+  <details><summary>自動翻英文、寫文案（要 Gemini 免費金鑰，不填也能做影片）</summary>
+    <p class="hint">到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> 按「Create API key」，把那串字貼在這裡。金鑰只存在你這台電腦的瀏覽器；用的時候只會把歌名和歌詞傳給 Google。</p>
+    <label>Gemini 金鑰<input id="gkey" type="password" autocomplete="off"></label>
+  </details>
+  <div class="row"><button id="btnGo" class="main" disabled>▶ 開始，做到好</button><button id="btnSub" disabled>只先做字幕，我要先檢查</button><button id="btnStop" class="ghost" hidden>停止</button></div>
+  <div id="prog" hidden><div class="bar"><i></i></div><p id="msg"></p></div>
+  <ul id="log"></ul>
+</section>
+
+<section class="card" id="s3" hidden>
+  <h2><b>3</b> 檢查字幕</h2>
+  <div class="edit">
+    <div>
+      <div class="pv"><canvas id="pv"></canvas></div>
+      <audio id="au" controls></audio>
+      <div class="row"><button id="pvYT" class="ghost">看橫式</button><button id="pvDY" class="ghost">看直式</button><button id="btnTap">⌨ 邊聽邊按空白鍵對時間</button></div>
+      <p class="hint" id="tapHint" hidden></p>
+      <div class="row chorus">副歌從第 <input id="chA" type="number" min="1"> 句到第 <input id="chB" type="number" min="1"> 句 <span id="chT" class="hint"></span></div>
+    </div>
+    <div class="tblwrap">
+      <p class="hint">紅底＝程式沒把握，請聽一下。▶ 從這句播；🕘 把這句開始時間改成現在播放的位置。改完再按下面的「重新產生影片」。</p>
+      <table id="tbl"><thead><tr><th>#</th><th></th><th>開始</th><th>結束</th><th>歌詞／英文</th><th></th></tr></thead><tbody></tbody></table>
+      <div class="row"><button id="btnShift" class="ghost">整首字幕一起提前／延後…</button><button id="btnRelisten" class="ghost">重新聽一次</button></div>
+    </div>
+  </div>
+  <div class="row"><button id="btnRender" class="main">🎬 產生影片</button></div>
+</section>
+
+<section class="card" id="s4" hidden>
+  <h2><b>4</b> 完成的檔案</h2>
+  <div class="row"><button id="btnSaveAll" class="main">💾 全部存到資料夾</button></div>
+  <div id="outs"></div>
+</section>
+</main>
+
+<dialog id="help">
+  <h2>使用說明</h2>
+  <ol>
+    <li>用電腦的 <b>Chrome 或 Edge</b> 打開。</li>
+    <li>把<b>音檔</b>拖進來；有封面照片和歌詞就一起拖（歌詞也可以直接貼上）。</li>
+    <li>按「開始，做到好」。第一次要下載語音辨識檔（約 560 MB），之後不用再下載。</li>
+    <li>做好後在最下面下載影片、字幕和文案。</li>
+    <li>字幕有紅底的地方請聽一下，改好再按「產生影片」重做。</li>
+  </ol>
+  <p>音檔、照片都在你自己電腦處理，不會上傳。做的時候請不要關掉這個網頁。沒有獨立顯示卡的電腦聽歌會比較慢，可以改丟 CapCut 匯出的 .srt 字幕檔。</p>
+  <p class="hint">字型：Zen Kurenaido、清松手寫體2、Kaushan Script（皆為 SIL OFL 授權）。語音辨識：Whisper（transformers.js）。影片封裝：Mediabunny。</p>
+  <form method="dialog"><button class="main">知道了</button></form>
+</dialog>
+<input id="logoFile" type="file" accept="image/*" hidden>
+<script type="module" src="app.mjs?v=1.0"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+:root{color-scheme:dark;--bg:#12141f;--card:#1b1f2e;--line:#2d3348;--tx:#eef0f7;--dim:#9aa3bd;--acc:#ffd98a;--bad:#ff8d8d}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#2c2549,transparent),var(--bg);color:var(--tx);font:16px/1.6 "Microsoft JhengHei",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;max-width:1200px;margin:0 auto;padding:18px 20px 6px}h1{font-size:24px;margin:0}.sp{flex:1}#ver{color:var(--dim);font-size:13px}
+main{max-width:1200px;margin:0 auto;padding:0 20px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin:14px 0}.card.bad{border-color:var(--bad);color:var(--bad)}
+h2{font-size:19px;margin:0 0 12px}h2 b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#222;margin-right:8px;font-size:15px}
+#drop{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px dashed #55608a;border-radius:14px;padding:26px 12px;cursor:pointer;text-align:center}#drop.on,#drop:hover{border-color:var(--acc);background:#232840}#drop span{color:var(--dim);font-size:14px}#drop input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+#got{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}#got span{background:#2a304a;border-radius:99px;padding:3px 12px;font-size:14px;display:flex;align-items:center;gap:6px}#got img{height:26px;border-radius:4px}
+label{display:block;font-size:14px;color:var(--dim)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:8px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:800px){.two{grid-template-columns:1fr}}
+input:not([type=checkbox]):not([type=file]),textarea,select{width:100%;background:#11141f;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit}select{width:auto}textarea{resize:vertical}
+.checks{display:flex;flex-wrap:wrap;gap:8px 22px;margin-bottom:10px}.checks label{color:var(--tx);font-size:16px}input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;accent-color:var(--acc)}
+button{font:inherit;color:var(--tx);background:#333b5a;border:0;border-radius:10px;padding:9px 16px;cursor:pointer}button:hover{filter:brightness(1.15)}button:disabled{opacity:.4;cursor:default}button.main{background:var(--acc);color:#222;font-weight:700}button.ghost{background:transparent;border:1px solid var(--line);padding:6px 12px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0}#logoImg{height:34px}
+.hint{color:var(--dim);font-size:14px;margin:4px 0}a{color:var(--acc)}details{margin:6px 0}summary{cursor:pointer;color:var(--dim)}
+.bar{height:12px;background:#11141f;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b48cff,var(--acc));transition:width .3s}#msg{margin:6px 0}
+#log{list-style:none;margin:8px 0 0;padding:0;font-size:14px;color:var(--dim)}#log .e{color:var(--bad)}
+.edit{display:grid;grid-template-columns:minmax(300px,480px) 1fr;gap:18px}@media(max-width:900px){.edit{grid-template-columns:1fr}}
+.pv{background:#000;border-radius:10px;overflow:hidden;display:grid;place-items:center}.pv canvas{max-width:100%;max-height:420px;display:block}audio{width:100%;margin-top:8px}
+.chorus input{width:64px!important}.tblwrap{min-width:0}#tbl{width:100%;border-collapse:collapse;font-size:14px}#tbl thead th{text-align:left;color:var(--dim);font-weight:400}.tblwrap table{display:block;max-height:560px;overflow:auto}
+#tbl td{padding:3px 3px;border-top:1px solid var(--line);vertical-align:top}#tbl input{padding:4px 6px}#tbl .t{width:74px}#tbl .x{min-width:240px}#tbl .en{margin-top:3px;color:#b9c4e6;font-size:13px}#tbl button{padding:3px 8px;background:#2a304a}#tbl tr.weak{background:#4a2530}#tbl tr.on{outline:2px solid var(--acc);outline-offset:-2px}
+#outs{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}.out{background:#141826;border-radius:12px;padding:12px}.out video,.out img{width:100%;max-height:300px;background:#000;border-radius:8px}.out textarea{height:160px;font-size:13px}
+dialog{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:16px;max-width:640px;padding:22px}dialog::backdrop{background:#0009}
