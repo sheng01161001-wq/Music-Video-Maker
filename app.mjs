@@ -1,13 +1,13 @@
 // 音樂影片產生器：主流程
-import * as AU from './audio.mjs?v=1.6';
-import * as AL from './align.mjs?v=1.6';
-import { autoCover, loadFonts } from './draw.mjs?v=1.6';
-import { fillCt, retime } from './ktvtime.mjs?v=1.6';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=1.6';
-import { KtvScene, makeKtvBg } from './ktvdraw.mjs?v=1.6';
-import { writeCopy, translate, basicCopy } from './copy.mjs?v=1.6';
+import * as AU from './audio.mjs?v=1.7';
+import * as AL from './align.mjs?v=1.7';
+import { autoCover, loadFonts } from './draw.mjs?v=1.7';
+import { fillCt, retime } from './ktvtime.mjs?v=1.7';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=1.7';
+import { KtvScene, makeKtvBg } from './ktvdraw.mjs?v=1.7';
+import { writeCopy, translate, basicCopy } from './copy.mjs?v=1.7';
 
-const VERSION = '1.6';
+const VERSION = '1.7';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -96,7 +96,7 @@ async function take(list) {
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=1.6');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=1.7');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) { const b = new Blob([im.data], { type: im.mimeType }); S.cover = await bmp(b); S.coverUrl = URL.createObjectURL(b); }
     inp.dispose?.();
@@ -238,9 +238,9 @@ function renderOne(job) {
       d.error ? no(new Error(d.error)) : ok(d);
     };
     w.onerror = e => { w.terminate(); S.worker = null; no(new Error('出片程式開不起來 ' + (e.message || ''))); };
-    const { W, H } = job, { bg, accent, top, art } = job.ktv ? makeKtvBg(W, H, bgOpt()) : makeStyle($('style').value, W, H, bgOpt()), m = job.audio || S.mast, o = bgOpt();
+    const { W, H } = job, { bg, accent, top, art, hasLogo } = job.ktv ? makeKtvBg(W, H, bgOpt()) : makeStyle($('style').value, W, H, bgOpt()), m = job.audio || S.mast, o = bgOpt();
     const img = bg.transferToImageBitmap(), tr = [img], ti = top && top.transferToImageBitmap(), ai = art && art.transferToImageBitmap(); if (ti) tr.push(ti, ai);
-    w.postMessage({ W, H, bg: img, top: ti, art: ai, style: $('style').value, accent, cues: S.cues.map(c => ({ ...c })), spec: S.spec, total: S.audio.dur, L: m.L, R: m.R, start: job.start, dur: job.dur, fade: job.fade, ktv: !!job.ktv, title: o.title, artist: o.artist, color: $('ktvColor').value, bitrate: LITE ? 3.5e6 : 5e6 }, tr);
+    w.postMessage({ W, H, bg: img, top: ti, art: ai, hasLogo, style: $('style').value, accent, cues: S.cues.map(c => ({ ...c })), spec: S.spec, total: S.audio.dur, L: m.L, R: m.R, start: job.start, dur: job.dur, fade: job.fade, ktv: !!job.ktv, title: o.title, artist: o.artist, color: $('ktvColor').value, bitrate: LITE ? 3.5e6 : 5e6 }, tr);
   });
 }
 const bgOpt = () => ({ cover: S.cover || autoCover(songName()), title: songName(), artist: $('artist').value.trim(), logo: S.logo, suffix: $('suffix').value.trim() });

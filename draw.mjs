@@ -1,6 +1,6 @@
 // 畫面：背景、標題、LOGO、頻譜圈、歌詞（預覽和出片共用，主程式與背景工作都能跑）
-import { NB, FPS } from './audio.mjs?v=1.6';
-import { units, unitAt } from './ktvtime.mjs?v=1.6';
+import { NB, FPS } from './audio.mjs?v=1.7';
+import { units, unitAt } from './ktvtime.mjs?v=1.7';
 export const FONT = '"MV Zen","MV Jason","Microsoft JhengHei",sans-serif', EM = 0.69, F = FONT;   // EM：換算成跟原本影片一樣的字級
 
 let fontsReady;
@@ -183,6 +183,7 @@ export class Scene {
     if (p && chars.length > 11) {
       const sp = chars.map((q, k) => q === ' ' ? k : -1).filter(k => k > 0);
       if (sp.length) { const b = sp.reduce((a, k) => Math.abs(k - chars.length / 2) < Math.abs(a - chars.length / 2) ? k : a); parts = [chars.slice(0, b).join(''), chars.slice(b + 1).join('')]; }
+      else if (chars.length > 15 && /[㐀-鿿]/.test(c.text)) { const b = Math.ceil(chars.length / 2); parts = [chars.slice(0, b).join(''), chars.slice(b).join('')]; }   // 沒空格的長句也斷行，字才不會太小
     }
     let fs = L.fs * EM * 1.06 * (this.big || 1); const mk = canvas(4, 4).getContext('2d');
     const setF = (x, f) => { x.font = `${f}px ${F}`; x.letterSpacing = '3px'; };

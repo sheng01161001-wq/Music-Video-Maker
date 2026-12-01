@@ -1,6 +1,6 @@
 // KTV 畫面：封面在上、兩行大歌詞（左上右下輪流），逐字變色、前奏倒數
-import { FONT, canvas, drawLogo, accentOf, blurImg } from './draw.mjs?v=1.6';
-import { units, unitAt } from './ktvtime.mjs?v=1.6';
+import { FONT, canvas, drawLogo, accentOf, blurImg } from './draw.mjs?v=1.7';
+import { units, unitAt } from './ktvtime.mjs?v=1.7';
 
 export const KTV_COLORS = { blue: ['#1f6bff', '#ffffff'], pink: ['#ff2f92', '#ffffff'], cover: null };
 

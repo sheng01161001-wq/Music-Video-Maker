@@ -1,17 +1,17 @@
 // 影片樣式。on：有沒有放進選單（先給使用者看預覽，挑了才打開）
-import { NB, FPS } from './audio.mjs?v=1.6';
-import { Scene, FONT, canvas, makeBg, drawLogo, accentOf, blurImg, rgb2hsv, hsv2rgb } from './draw.mjs?v=1.6';
+import { NB, FPS } from './audio.mjs?v=1.7';
+import { Scene, FONT, canvas, makeBg, drawLogo, accentOf, blurImg, rgb2hsv, hsv2rgb } from './draw.mjs?v=1.7';
 
 export const STYLES = [
   { id: 'ring', name: '頻譜圈（原本的）', on: true },
-  { id: 'vinyl', name: '黑膠唱片', on: false },
-  { id: 'player', name: '播放器', on: false },
-  { id: 'scroll', name: '滾動歌詞', on: false },
-  { id: 'bars', name: '大封面＋頻譜柱', on: false },
-  { id: 'stars', name: '粒子星空', on: false },
-  { id: 'type', name: '大字跳動', on: false },
-  { id: 'film', name: '電影感', on: false },
-  { id: 'vhs', name: '復古錄影帶', on: false },
+  { id: 'vinyl', name: '黑膠唱片', on: true },
+  { id: 'player', name: '播放器', on: true },
+  { id: 'scroll', name: '滾動歌詞', on: true },
+  { id: 'bars', name: '大封面＋頻譜柱', on: true },
+  { id: 'stars', name: '粒子星空', on: true },
+  { id: 'type', name: '大字跳動', on: true },
+  { id: 'film', name: '電影感', on: true },
+  { id: 'vhs', name: '復古錄影帶', on: true },
 ];
 const rgba = (c, a) => `rgba(${c.map(Math.round)},${a})`;
 const coverFit = (x, img, X, Y, w, h) => { const s = Math.max(w / img.width, h / img.height), a = w / s, b = h / s; x.drawImage(img, (img.width - a) / 2, (img.height - b) / 2, a, b, X, Y, w, h); };
@@ -33,7 +33,7 @@ export function makeStyle(id, W, H, o) {
   // 上層固定的東西（LOGO）另外放一張，會動的底圖才不會蓋掉
   const top = canvas(W, H); if (o.logo) drawLogo(top.getContext('2d'), W, H, o.logo, o.suffix, accent);
   const k = Math.min(1, 1400 / Math.max(o.cover.width, o.cover.height)), art = canvas(o.cover.width * k, o.cover.height * k), ax = art.getContext('2d'); ax.imageSmoothingQuality = 'high'; ax.drawImage(o.cover, 0, 0, art.width, art.height);
-  return { bg: c, accent, top, art, portrait: p };
+  return { bg: c, accent, top, art, hasLogo: !!o.logo };
 }
 
 class Base extends Scene {
@@ -92,7 +92,7 @@ class Player extends Base {
 }
 class Scroll extends Base {
   setup() {
-    this.lyrics = false; const { W, H, p } = this; this.lw2 = p ? W * 0.86 : W * 0.5; this.lx = p ? W * 0.07 : W * 0.43; this.fs = p ? 66 : 58; this.ycen = p ? H * 0.6 : H * 0.5; this.lineH = this.fs * 2;
+    this.lyrics = false; const { W, H, p } = this; this.lw2 = p ? W * 0.78 : W * 0.48; this.lx = p ? W * 0.07 : W * 0.43; this.fs = p ? 66 : 58; this.ycen = p ? H * 0.6 : H * 0.5; this.lineH = this.fs * 2;
     this.imgs = new Map(); this.st = this.cues.map(c => c.s);
   }
   lineImg(i) {
@@ -132,7 +132,7 @@ class Stars extends Base {
     for (const [a, c, z, ph, q] of this.pt) { const X = ((a + Math.sin(t * 0.12 + ph) * 0.02 + 1) % 1) * W, Y = (((c - t * 0.018 * z) % 1) + 1) % 1 * H, R = (1 + 4.5 * z * z) * (1 + b * 0.9), al = (0.25 + 0.75 * z) * (0.55 + 0.45 * Math.sin(t * (1 + q * 2) + ph)); const g = x.createRadialGradient(X, Y, 0, X, Y, R * 3); g.addColorStop(0, rgba(q > 0.5 ? this.tint : [255, 255, 255], al)); g.addColorStop(1, rgba(this.tint, 0)); x.fillStyle = g; x.fillRect(X - R * 3, Y - R * 3, R * 6, R * 6); }
     // 底部光波
     const v = this.bands(t); x.globalCompositeOperation = 'lighter'; for (let k = 0; k < 3; k++) { x.strokeStyle = rgba(k ? this.accent : [255, 255, 255], 0.5 - k * 0.13); x.lineWidth = 4 - k; x.beginPath(); for (let i = 0; i <= 80; i++) { const X = W * i / 80, e = Math.sin(Math.PI * i / 80), y = H * (p ? 0.86 : 0.84) + Math.sin(i * 0.32 + t * (1.6 + k * 0.5) + k) * e * (20 + v[Math.min(NB - 1, i % NB)] * 90); i ? x.lineTo(X, y) : x.moveTo(X, y); } x.stroke(); } x.globalCompositeOperation = 'source-over';
-    this.title2(x, W / 2, p ? H * 0.2 : H * 0.17, p ? 96 : 90, W * 0.84);
+    this.title2(x, W / 2, p ? H * 0.2 : H * 0.17, p ? 96 : 90, W * (p ? 0.84 : 0.6));
   }
 }
 class Type extends Base {
@@ -154,12 +154,12 @@ class Type extends Base {
   }
 }
 class Film extends Base {
-  setup() { this.lyY = this.p ? this.H * 0.8 : this.H * 0.8; let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, g = canvas(256, 256), x = g.getContext('2d'), d = x.createImageData(256, 256); for (let i = 0; i < d.data.length; i += 4) { const v = r() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 16; } x.putImageData(d, 0, 0); this.grain = g; }
+  setup() { this.top0 = !!this.hasLogo; this.lyY = this.p ? this.H * 0.8 : this.H * (this.hasLogo ? 0.765 : 0.8); let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, g = canvas(256, 256), x = g.getContext('2d'), d = x.createImageData(256, 256); for (let i = 0; i < d.data.length; i += 4) { const v = r() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 16; } x.putImageData(d, 0, 0); this.grain = g; }
   scene(x, t) {
     const { W, H } = this, z = 1.1 + 0.05 * Math.sin(t * 0.05), dx = Math.sin(t * 0.06) * W * 0.025, dy = Math.cos(t * 0.045) * H * 0.02; coverFit(x, this.art, -W * (z - 1) / 2 + dx, -H * (z - 1) / 2 + dy, W * z, H * z);
     x.fillStyle = rgba(deep(this.accent, 0.25, 0.5), 0.22); x.fillRect(0, 0, W, H); shade(x, W, H, 0.35, 0.8);
     x.fillStyle = x.createPattern(this.grain, 'repeat'); x.save(); const o = Math.floor(t * 12); x.translate(-(o * 73) % 256, -(o * 37) % 256); x.fillRect(0, 0, W + 256, H + 256); x.restore();
-    const bar = H * (this.p ? 0.07 : 0.105); x.fillStyle = '#000'; x.fillRect(0, 0, W, bar); x.fillRect(0, H - bar, W, bar);
+    const bar = H * (this.p ? 0.07 : this.top0 ? 0.148 : 0.105); x.fillStyle = '#000'; x.fillRect(0, 0, W, bar); x.fillRect(0, H - bar, W, bar);
     const a = Math.max(0, Math.min(1, t / 1, (6 - t) / 1)); x.globalAlpha = a; this.title2(x, W / 2, H * 0.4, this.p ? 120 : 130, W * 0.84); x.globalAlpha = 1;
   }
 }
