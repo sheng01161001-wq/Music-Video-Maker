@@ -1,13 +1,13 @@
-// 音樂影片產生器：主流程
-import * as AU from './audio.mjs?v=2.2';
-import * as AL from './align.mjs?v=2.2';
-import { autoCover, loadFonts } from './draw.mjs?v=2.2';
-import { fillCt, retime } from './ktvtime.mjs?v=2.2';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=2.2';
-import { KtvScene, makeKtvBg, KTV_FONTS, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=2.2';
-import { writeCopy, translate, basicCopy } from './copy.mjs?v=2.2';
+// SONOVIA 聲音與視界（音樂影片產生器）：主流程
+import * as AU from './audio.mjs?v=2.3';
+import * as AL from './align.mjs?v=2.3';
+import { autoCover, loadFonts } from './draw.mjs?v=2.3';
+import { fillCt, retime } from './ktvtime.mjs?v=2.3';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=2.3';
+import { KtvScene, makeKtvBg, KTV_FONTS, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=2.3';
+import { writeCopy, translate, basicCopy } from './copy.mjs?v=2.3';
 
-const VERSION = '2.2';
+const VERSION = '2.3';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -119,7 +119,7 @@ async function take(list) {
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=2.2');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=2.3');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) { const b = new Blob([im.data], { type: im.mimeType }); S.cover = await bmp(b); S.coverUrl = URL.createObjectURL(b); }
     inp.dispose?.();
@@ -447,7 +447,7 @@ function waveBox(c, onChange, onDone) {
   const cv = document.createElement('canvas'), W = cv.width = 1200, H = cv.height = 168, x = cv.getContext('2d'), T = S.audio.dur, p = peaks(); cv.className = 'wave';
   cv.draw = () => {
     x.clearRect(0, 0, W, H); const a = c.s / T * W, b = c.e / T * W; x.fillStyle = 'rgba(255,217,138,.2)'; x.fillRect(a, 0, Math.max(2, b - a), H - 26);
-    for (let i = 0; i < p.length; i++) { const X = i / p.length * W, h = Math.max(2, p[i] * (H - 40)); x.fillStyle = X >= a && X <= b ? '#ffd98a' : '#56608a'; x.fillRect(X, (H - 26 - h) / 2, W / p.length * 0.7, h); }
+    for (let i = 0; i < p.length; i++) { const X = i / p.length * W, h = Math.max(2, p[i] * (H - 40)); x.fillStyle = X >= a && X <= b ? '#ffd98a' : '#6f6040'; x.fillRect(X, (H - 26 - h) / 2, W / p.length * 0.7, h); }
     x.fillStyle = '#ffd98a'; for (const q of [a, b]) { x.fillRect(q - 3, 0, 6, H - 26); x.beginPath(); x.arc(q, (H - 26) / 2, 13, 0, 7); x.fill(); }
     const t = $('au').currentTime / T * W; x.fillStyle = '#fff'; x.fillRect(t - 1, 0, 2, H - 26);
     x.fillStyle = '#9aa3bd'; x.font = '20px sans-serif'; const step = T > 240 ? 60 : T > 90 ? 30 : 10; for (let s = 0; s < T; s += step) x.fillText(mmss(s), Math.min(W - 44, s / T * W), H - 5);
