@@ -1,10 +1,10 @@
 // 音樂影片產生器：主流程
-import * as AU from './audio.mjs?v=1.1';
-import * as AL from './align.mjs?v=1.1';
-import { Scene, makeBg, autoCover, loadFonts } from './draw.mjs?v=1.1';
-import { writeCopy, translate, basicCopy } from './copy.mjs?v=1.1';
+import * as AU from './audio.mjs?v=1.2';
+import * as AL from './align.mjs?v=1.2';
+import { Scene, makeBg, autoCover, loadFonts } from './draw.mjs?v=1.2';
+import { writeCopy, translate, basicCopy } from './copy.mjs?v=1.2';
 
-const VERSION = '1.1';
+const VERSION = '1.2';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, pvTall: false, tap: -1, autoEn: '' };
@@ -44,19 +44,19 @@ $('title').addEventListener('input', () => pvDirty());
 $('btnHelp').onclick = () => $('help').showModal();
 
 // ---------- 收檔案 ----------
-const AUDIO = /\.(wav|mp3|m4a|flac|ogg|aac|opus)$/i;
+const AUDIO = /\.(wav|mp3|m4a|flac|ogg|aac|opus|mp4|m4v|mov|webm|mkv)$/i, isAudio = f => AUDIO.test(f.name) || /^(audio|video)\//.test(f.type);
 const readText = async f => { const b = await f.arrayBuffer(); try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return new TextDecoder('big5').decode(b); } };
 async function take(list) {
   if (S.busy) return alert('正在做影片，等做完再換檔案');
   $('btnGo').disabled = $('btnSub').disabled = $('btnRender').disabled = true;
-  const fs = [...list], a = fs.find(f => AUDIO.test(f.name) || f.type.startsWith('audio/'));
+  const fs = [...list], a = fs.find(f => isAudio(f) && !/\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name)) || fs.find(isAudio);
   if (a) {   // 換新歌：上一首的東西全部清掉
     Object.assign(S, { file: a, audio: null, spec: null, cues: [], lines: [], cover: null, srt: null, copy: null, ktv: null, autoEn: '', heard: null, usedLy: '' });
     $('title').value = a.name.replace(/\.[^.]+$/, ''); $('lyrics').value = $('english').value = ''; $('s3').hidden = true; $('log').replaceChildren(); clearOuts(); stopTap(); $('au').pause(); $('au').removeAttribute('src');
   }
   for (const f of fs) {
     if (f === a) continue;
-    if (AUDIO.test(f.name)) { log('一次做一首，這個先略過：' + f.name, true); continue; }
+    if (isAudio(f)) { log('一次做一首，這個先略過：' + f.name, true); continue; }
     if (/\.srt$/i.test(f.name)) { S.srt = await readText(f); S.srtName = f.name; }
     else if (/\.txt$/i.test(f.name)) { const t = await readText(f); if (/英文/.test(f.name) || t.split('\n').filter(l => /[|｜]/.test(l)).length > 3) $('english').value = t; else $('lyrics').value = t; }
     else if (f.type.startsWith('image/')) { try { S.cover = await bmp(f); S.coverUrl = URL.createObjectURL(f); } catch { log('這張圖讀不到：' + f.name, true); } }
@@ -68,7 +68,7 @@ async function take(list) {
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=1.1');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=1.2');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) { const b = new Blob([im.data], { type: im.mimeType }); S.cover = await bmp(b); S.coverUrl = URL.createObjectURL(b); }
     inp.dispose?.();
@@ -152,7 +152,7 @@ function saveCues() {
 async function prepare() {
   if (!S.audio) {
     prog('讀取音檔', 0);
-    let a; try { a = await AU.decode(await S.file.arrayBuffer()); } catch { throw new Error('這個音檔讀不到，請換成 wav 或 mp3'); }
+    let a; try { a = await AU.decode(S.file); } catch (e) { throw new Error(/[\u4e00-\u9fff]/.test(e?.message) ? e.message : '這個檔案讀不到，請換成 mp3、wav 或 mp4'); }
     if (a.dur < 3) throw new Error('音檔太短了');
     a.mono = AU.toMono(a.L, a.R); S.audio = a;
   }
@@ -286,6 +286,9 @@ $('btnRender').onclick = () => run(async () => { $('prog').scrollIntoView({ beha
   if (!S.copy?.ai || S.copy.who !== who()) await ai(); else S.copy = { ...S.copy.rebuild(S.cues), who: S.copy.who }; showEditor(); await makeVideos(); $('s4').scrollIntoView({ behavior: 'smooth' }); });
 $('btnRelisten').onclick = () => { if (confirm('重新聽一次會蓋掉現在的字幕（包含你改過的），確定嗎？')) run(async () => { await prepare(); await subtitles(true); showEditor(); }); };
 addEventListener('beforeunload', e => { if (S.busy) e.preventDefault(); });
+
+// 有些檔案瀏覽器拆得出聲音、但播不出來：改播轉好的 WAV
+$('au').onerror = () => { if (!S.audio || !$('au').getAttribute('src') || S.auWav === S.file) return; S.auWav = S.file; URL.revokeObjectURL(S.au); S.au = URL.createObjectURL(AU.wavBlob(S.audio.L, S.audio.R)); $('au').src = S.au; };
 
 // ---------- 字幕編輯 ----------
 let scene = null, dirty = true, rowsEl = [];

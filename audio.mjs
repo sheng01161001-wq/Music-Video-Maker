@@ -1,10 +1,46 @@
 // 音檔解碼、響度母帶（-10 LUFS）、頻譜
 export const SR = 44100, FPS = 30;
 
-export async function decode(buf) {
-  const a = await new OfflineAudioContext(2, SR, SR).decodeAudioData(buf);
+// 瀏覽器不能直接讀的（部分 MP4、MOV、MKV），把裡面的聲音一段一段拆出來
+async function demux(file) {
+  const { Input, ALL_FORMATS, BlobSource, AudioBufferSink } = await import('./lib/mediabunny.min.mjs?v=1.2');
+  const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
+  try {
+    const tr = await inp.getPrimaryAudioTrack(); if (!tr) throw new Error('這個檔案裡沒有聲音');
+    if (!(await tr.canDecode())) throw new Error('這個檔案的聲音格式讀不到，請換成 mp3、wav 或 mp4');
+    const parts = []; let sr = 0, end = 0, ch = 1;
+    for await (const { buffer: b, timestamp: t } of new AudioBufferSink(tr).buffers()) { sr ||= b.sampleRate; ch = Math.max(ch, b.numberOfChannels); parts.push([b, t]); end = Math.max(end, t + b.duration); }
+    if (!parts.length) throw new Error('這個檔案裡沒有聲音');
+    const all = new AudioBuffer({ numberOfChannels: ch, length: Math.max(1, Math.ceil(end * sr) + 1), sampleRate: sr });
+    for (const [b, t] of parts) {
+      const at = Math.round(t * sr);
+      for (let c = 0; c < ch; c++) { const d = b.getChannelData(Math.min(c, b.numberOfChannels - 1)); all.copyToChannel(at < 0 ? d.subarray(Math.min(d.length, -at)) : d, c, Math.max(0, at)); }
+    }
+    return all;
+  } finally { inp.dispose?.(); }
+}
+// 轉成 44.1k 雙聲道；5.1 聲道要混音，不能只拿前兩軌（人聲在中間那軌）
+async function stereo(a) {
+  if (a.sampleRate === SR && a.numberOfChannels <= 2) return a;
+  const r = new OfflineAudioContext(2, Math.max(1, Math.ceil(a.duration * SR)), SR), s = r.createBufferSource();
+  s.buffer = a; s.connect(r.destination); s.start();
+  return r.startRendering();
+}
+export async function decode(file) {
+  let a;
+  if (file.size > 300e6) { try { a = await demux(file); } catch { } }   // 大影片不要整個讀進記憶體
+  if (!a) try { a = await new OfflineAudioContext(2, SR, SR).decodeAudioData(await file.arrayBuffer()); } catch { a = await demux(file); }
+  a = await stereo(a);
   const L = a.getChannelData(0).slice(), R = a.numberOfChannels > 1 ? a.getChannelData(1).slice() : L.slice();
   return { L, R, dur: L.length / SR };
+}
+
+/** 瀏覽器播不出原檔時，給預覽播放用 */
+export function wavBlob(L, R) {
+  const n = L.length, h = new DataView(new ArrayBuffer(44)), d = new Int16Array(n * 2), put = (o, s) => { for (let i = 0; i < s.length; i++) h.setUint8(o + i, s.charCodeAt(i)); };
+  put(0, 'RIFF'); h.setUint32(4, 36 + n * 4, true); put(8, 'WAVEfmt '); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 2, true); h.setUint32(24, SR, true); h.setUint32(28, SR * 4, true); h.setUint16(32, 4, true); h.setUint16(34, 16, true); put(36, 'data'); h.setUint32(40, n * 4, true);
+  for (let i = 0; i < n; i++) { d[2 * i] = Math.max(-1, Math.min(1, L[i])) * 32767; d[2 * i + 1] = Math.max(-1, Math.min(1, R[i])) * 32767; }
+  return new Blob([h.buffer, d], { type: 'audio/wav' });
 }
 
 export function toMono(L, R) {

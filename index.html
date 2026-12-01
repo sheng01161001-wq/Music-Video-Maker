@@ -7,7 +7,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#12141f">
-<link rel="stylesheet" href="style.css?v=1.1">
+<link rel="stylesheet" href="style.css?v=1.2">
 </head>
 <body>
 <header><h1>🎵 音樂影片產生器</h1><span id="ver"></span><span class="sp"></span><button id="btnHelp" class="ghost">使用說明</button></header>
@@ -17,9 +17,9 @@
 <section class="card" id="s1">
   <h2><b>1</b> 丟檔案</h2>
   <label id="drop" tabindex="0">
-    <input id="files" type="file" multiple accept="audio/*,image/*,.txt,.srt,.wav,.mp3,.m4a,.flac,.ogg">
+    <input id="files" type="file" multiple accept="audio/*,video/*,image/*,.txt,.srt,.wav,.mp3,.m4a,.flac,.ogg,.mp4,.mov,.mkv">
     <strong>把音檔拖進來，或點這裡選</strong>
-    <span>可以一起丟：音檔＋封面照片＋歌詞（.txt）＋字幕（.srt，有就不用聽歌）</span>
+    <span>音檔用 MP3、WAV、M4A、FLAC 或影片 MP4、MOV 都可以（影片只取聲音）。可以一起丟：音檔＋封面照片＋歌詞（.txt）＋字幕（.srt，有就不用聽歌）</span>
   </label>
   <div id="got"></div>
   <div class="grid">
@@ -95,6 +95,6 @@
   <form method="dialog"><button class="main">知道了</button></form>
 </dialog>
 <input id="logoFile" type="file" accept="image/*" hidden>
-<script type="module" src="app.mjs?v=1.1"></script>
+<script type="module" src="app.mjs?v=1.2"></script>
 </body>
 </html>
