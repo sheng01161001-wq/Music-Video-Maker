@@ -1,5 +1,5 @@
 // 壓 MP3（320k），並加上 Info／LAME 標記：播放器才知道要略過開頭的編碼延遲，歌詞才對得準
-import { Mp3Encoder } from './lib/lamejs.mjs?v=2.3';
+import { Mp3Encoder } from './lib/lamejs.mjs?v=2.4';
 const SR = 44100, DELAY = 576;
 
 export function infoFrame(audioBytes, frames, samples) {
