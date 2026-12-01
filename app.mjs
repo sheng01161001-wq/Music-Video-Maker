@@ -1,15 +1,15 @@
 // SONOVIA 聲音與視界（音樂影片產生器）：主流程
-import * as AU from './audio.mjs?v=3.2';
-import * as AL from './align.mjs?v=3.2';
-import { autoCover, loadFonts, setFonts } from './draw.mjs?v=3.2';
-import { fillCt, retime, makeLrcWords } from './ktvtime.mjs?v=3.2';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=3.2';
-import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=3.2';
-import { fontUI } from './fontui.mjs?v=3.2';
-import { startBg } from './bg.mjs?v=3.2';
-import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=3.2';
+import * as AU from './audio.mjs?v=3.3';
+import * as AL from './align.mjs?v=3.3';
+import { autoCover, loadFonts, setFonts } from './draw.mjs?v=3.3';
+import { fillCt, retime } from './ktvtime.mjs?v=3.3';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=3.3';
+import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=3.3';
+import { fontUI } from './fontui.mjs?v=3.3';
+import { startBg } from './bg.mjs?v=3.3';
+import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=3.3';
 
-const VERSION = '3.2';
+const VERSION = '3.3';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, copyEd: {}, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -182,7 +182,7 @@ async function setCover(b) { S.cover = await bmp(b); S.coverBlob = b; S.coverN =
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=3.2');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=3.3');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) await setCover(new Blob([im.data], { type: im.mimeType }));
     inp.dispose?.();
@@ -526,7 +526,7 @@ async function makeVideos() {
       if (wantK) { addOut(`${n}_KTV伴奏_${k.q === 'high' ? '和聲多' : '快速'}.mp3`, k.back); addOut(`${n}_主唱人聲.mp3`, k.lead); if (S.cues.length) addOut(`${n}.lrc`, new Blob([AL.makeLrc(S.cues, songName(), $('artist').value.trim())], { type: 'text/plain' })); }
       if (wantH) {   // 歡歌 LIVE：伴奏和歌詞檔名一樣
         const b = `${n}_歡歌伴奏`; addOut(`${b}.mp3`, k.back);
-        if (S.cues.length) { addOut(`${b}.lrc`, new Blob([AL.makeLrc(S.cues, songName(), $('artist').value.trim())], { type: 'text/plain' })); addOut(`${b}_逐字.lrc`, new Blob([makeLrcWords(S.cues, songName(), $('artist').value.trim())], { type: 'text/plain' })); }
+        if (S.cues.length) addOut(`${b}.lrc`, new Blob([AL.makeLrc(S.cues, songName(), $('artist').value.trim())], { type: 'text/plain' }));
         else log('沒有歌詞，歡歌只做了伴奏 MP3', true);
       }
       if (wantV) jobs.push({ label: 'KTV 影片', W: 1920, H: 1080, start: 0, dur: T, name: `${n}_KTV_16x9.mp4`, audio: k, ktv: true });

@@ -1,6 +1,6 @@
 // 選字型的視窗：每一款都直接用那個字體顯示，點了就選
-import { GROUPS, allFonts, fontOf, family, loadKtvFonts, loadMine, addMine, delMine } from './fonts.mjs?v=3.2';
-import { loadFonts } from './draw.mjs?v=3.2';
+import { GROUPS, allFonts, fontOf, family, loadKtvFonts, loadMine, addMine, delMine } from './fonts.mjs?v=3.3';
+import { loadFonts } from './draw.mjs?v=3.3';
 const $ = id => document.getElementById(id), BASEURL = import.meta.url, SAMPLE = '聽見你的聲音';
 const pv = new Map();
 /** 小預覽檔（一款約十幾 KB，只有範例那幾個字） */
