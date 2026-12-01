@@ -3,7 +3,7 @@ export const SR = 44100, FPS = 30;
 
 // 瀏覽器不能直接讀的（部分 MP4、MOV、MKV），把裡面的聲音一段一段拆出來
 async function demux(file) {
-  const { Input, ALL_FORMATS, BlobSource, AudioBufferSink } = await import('./lib/mediabunny.min.mjs?v=2.9');
+  const { Input, ALL_FORMATS, BlobSource, AudioBufferSink } = await import('./lib/mediabunny.min.mjs?v=3.0');
   const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
   try {
     const tr = await inp.getPrimaryAudioTrack(); if (!tr) throw new Error('這個檔案裡沒有聲音');
@@ -26,13 +26,33 @@ async function stereo(a) {
   s.buffer = a; s.connect(r.destination); s.start();
   return r.startRendering();
 }
-export async function decode(file) {
-  let a;
-  if (file.size > 300e6) { try { a = await demux(file); } catch { } }   // 大影片不要整個讀進記憶體
-  if (!a) try { a = await new OfflineAudioContext(2, SR, SR).decodeAudioData(await file.arrayBuffer()); } catch { a = await demux(file); }
+const VIDEO = /\.(mp4|m4v|mov|webm|mkv)$/i;
+/** 影片：不整個讀進記憶體，只把聲音那一軌原封不動拆成小檔（不用重新壓，很快） */
+async function pullAudio(file, onP) {
+  const { Input, ALL_FORMATS, BlobSource, Output, Mp4OutputFormat, BufferTarget, Conversion } = await import('./lib/mediabunny.min.mjs?v=3.0');
+  const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
+  try {
+    const tr = await inp.getPrimaryAudioTrack(); if (!tr) throw new Error('這個檔案裡沒有聲音');
+    if (tr.codec !== 'aac') return null;
+    const out = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
+    const cv = await Conversion.init({ input: inp, output: out, video: { discard: true }, showWarnings: false });
+    if (!cv.isValid || cv.utilizedTracks.length !== 1) return null;
+    let last = -1; cv.onProgress = p => { if (p - last >= 0.01) { last = p; onP?.(p); } }; await cv.execute();
+    return new Blob([out.target.buffer], { type: 'audio/mp4' });
+  } finally { inp.dispose?.(); }
+}
+/** 回傳 src：之後播放、接著做都用它（影片的話就是拆出來的小聲音檔） */
+export async function decode(file, onP) {
+  let a, src = file; const dec = async b => new OfflineAudioContext(2, SR, SR).decodeAudioData(await b.arrayBuffer());
+  if (VIDEO.test(file.name) || /^video\//.test(file.type) || file.size > 120e6) {
+    let m = null; try { m = await pullAudio(file, onP); } catch (e) { if (/沒有聲音/.test(e.message)) throw e; console.warn('拆聲音失敗', e); }
+    if (m) try { a = await dec(m); src = m; } catch { }
+    if (!a) try { a = await demux(file); } catch (e) { if (/沒有聲音/.test(e.message) || file.size > 300e6) throw e; }
+  }
+  if (!a) try { a = await dec(file); } catch { a = await demux(file); }
   a = await stereo(a);
-  const L = a.getChannelData(0).slice(), R = a.numberOfChannels > 1 ? a.getChannelData(1).slice() : L.slice();
-  return { L, R, dur: L.length / SR };
+  const L = a.getChannelData(0), R = a.numberOfChannels > 1 ? a.getChannelData(1) : L;   // 直接用，不多複製一份
+  return { L, R, dur: L.length / SR, src };
 }
 
 /** 瀏覽器播不出原檔時，給預覽播放用 */

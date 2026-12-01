@@ -1,14 +1,15 @@
 // SONOVIA 聲音與視界（音樂影片產生器）：主流程
-import * as AU from './audio.mjs?v=2.9';
-import * as AL from './align.mjs?v=2.9';
-import { autoCover, loadFonts } from './draw.mjs?v=2.9';
-import { fillCt, retime } from './ktvtime.mjs?v=2.9';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=2.9';
-import { KtvScene, makeKtvBg, KTV_FONTS, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=2.9';
-import { startBg } from './bg.mjs?v=2.9';
-import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=2.9';
+import * as AU from './audio.mjs?v=3.0';
+import * as AL from './align.mjs?v=3.0';
+import { autoCover, loadFonts, setFonts } from './draw.mjs?v=3.0';
+import { fillCt, retime } from './ktvtime.mjs?v=3.0';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=3.0';
+import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=3.0';
+import { fontUI } from './fontui.mjs?v=3.0';
+import { startBg } from './bg.mjs?v=3.0';
+import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=3.0';
 
-const VERSION = '2.9';
+const VERSION = '3.0';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, copyEd: {}, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -43,17 +44,19 @@ function liveDraw() {
 }
 function liveTick() {
   if (document.hidden) return;
-  try { sessionStorage.setItem('mv.run', JSON.stringify({ t: Date.now(), msg: LV.msg })); } catch { }
+  try { LS.setItem('mv.run', JSON.stringify({ t: Date.now(), msg: LV.msg })); } catch { }
   liveDraw();
 }
 async function keepAwake() { try { LV.lock = await navigator.wakeLock?.request('screen'); if (!LV.on) keepAwakeEnd(); } catch { } }
 function keepAwakeEnd() { LV.lock?.release?.().catch(() => { }); LV.lock = null; }
 function liveStart() {
+  $('liveGo').hidden = true;
+  navigator.locks?.request('mv.run', () => LV.on ? new Promise(r => LV.free = r) : null);
   Object.assign(LV, { on: true, start: Date.now(), t0: Date.now(), beat: Date.now(), last: Date.now(), msg: '準備中', key: '', p: null, p0: 0, away: 0, hid: 0 });
   clearInterval(LV.timer); clearTimeout(LV.hideT); LV.timer = setInterval(liveTick, 1000); $('live').hidden = false; $('liveStop').hidden = false; $('liveX').hidden = true; document.body.classList.add('live'); keepAwake(); liveTick();
 }
 function liveEnd(kind) {
-  LV.on = false; clearInterval(LV.timer); keepAwakeEnd(); try { sessionStorage.removeItem('mv.run'); } catch { }
+  LV.on = false; LV.free?.(); LV.free = null; clearInterval(LV.timer); keepAwakeEnd(); try { LS.removeItem('mv.run'); } catch { }
   for (const b of [$('liveBar').parentElement, document.querySelector('#prog .bar')]) b.classList.remove('ind');
   document.title = (kind === 'done' ? '✅ ' : kind === 'fail' ? '⚠ ' : '') + 'SONOVIA 聲音與視界';
   if (kind === 'stop') return liveHide();
@@ -62,7 +65,7 @@ function liveEnd(kind) {
 }
 function liveNote(cls, a, b) { $('live').hidden = false; $('live').className = cls; $('liveMsg').textContent = a; $('liveSub').textContent = b; $('liveBar').style.width = '100%'; $('liveStop').hidden = true; $('liveX').hidden = false; document.body.classList.add('live'); }
 function liveHide() { clearTimeout(LV.hideT); $('live').hidden = true; document.body.classList.remove('live'); }
-$('liveX').onclick = liveHide; $('liveStop').onclick = () => { if (confirm('要停止嗎？')) $('btnStop').onclick(); };
+$('liveX').onclick = () => { liveHide(); $('liveGo').hidden = true; }; $('liveStop').onclick = () => { if (confirm('要停止嗎？')) $('btnStop').onclick(); };
 document.addEventListener('visibilitychange', () => {
   if (!LV.on) return;
   if (document.hidden) { LV.hid = Date.now(); return; }
@@ -70,8 +73,7 @@ document.addEventListener('visibilitychange', () => {
   keepAwake(); liveDraw();
 });
 // 網頁被手機關掉（記憶體不夠）會自己重新整理：回來時說清楚
-addEventListener('pagehide', e => { if (!e.persisted) try { sessionStorage.removeItem('mv.run'); } catch { } });
-try { const r = JSON.parse(sessionStorage.getItem('mv.run') || 'null'); sessionStorage.removeItem('mv.run'); if (r) liveNote('fail', '剛才做到一半，網頁被關掉了', `⚠ 停在「${r.msg}」，多半是記憶體不夠。請把檔案再丟一次（字幕如果做好了會接著用），關掉其他 App、一次只勾一種影片再試`); } catch { }
+addEventListener('pagehide', e => { if (!e.persisted) try { LS.removeItem('mv.run'); } catch { } });
 const songName = () => $('title').value.trim() || '我的歌';
 const safe = s => s.replace(/[\\/:*?"<>|]/g, '_');
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -88,7 +90,7 @@ const check = () => { if (S.stop) throw new Stop('已停止'); };
 const idb = () => new Promise((ok, no) => { const r = indexedDB.open('mv', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const kv = async (mode, fn) => { const d = await idb(); return new Promise((ok, no) => { const r = fn(d.transaction('kv', mode).objectStore('kv')); r.onsuccess = () => { ok(r.result); d.close(); }; r.onerror = () => { no(r.error); d.close(); }; }); };
 async function setLogo(blob) {
-  S.logo = blob ? await bmp(blob) : null; $('logoImg').hidden = $('btnLogoX').hidden = !blob;
+  S.logo = blob ? await bmp(blob) : null; S.logoBlob = blob; S.logoN = blob?.size; $('logoImg').hidden = $('btnLogoX').hidden = !blob;
   if (blob) $('logoImg').src = URL.createObjectURL(blob); else $('logoImg').removeAttribute('src');
   pvDirty(); oldLogo();
 }
@@ -101,8 +103,8 @@ $('logoFile').onchange = async e => {
 $('btnLogoX').onclick = () => setLogo(null);   // 沒放就沒有；上次的留著，按「用上次的」才會放
 $('btnLogoOld').onclick = async () => { try { const b = await kv('readonly', s => s.get('logo')); if (b) await setLogo(b); } catch { } };
 const oldLogo = async () => { let b = null; try { b = await kv('readonly', s => s.get('logo')); } catch { } $('btnLogoOld').hidden = !b || !!S.logo; };
-for (const k of ['artist', 'suffix', 'gkey', 'lang', 'ktvMode', 'clipMode', 'style', 'lyricist', 'composer', 'ktvTF', 'ktvLF']) { const v = LS.getItem('mv.' + k); if (v != null) $(k).value = v; $(k).addEventListener('change', () => { LS.setItem('mv.' + k, $(k).value); pvDirty(); }); }
-for (const k of ['oYT', 'oDY', 'oCH', 'oKTV', 'oKTVV', 'oLoud', 'oAI']) { const v = LS.getItem('mv.' + k); if (v != null) $(k).checked = v === '1'; $(k).addEventListener('change', () => LS.setItem('mv.' + k, $(k).checked ? '1' : '0')); }
+for (const k of ['artist', 'suffix', 'gkey', 'lang', 'ktvMode', 'clipMode', 'style', 'lyricist', 'composer', 'vq']) { const v = LS.getItem('mv.' + k); if (v != null) $(k).value = v; $(k).addEventListener('change', () => { LS.setItem('mv.' + k, $(k).value); pvDirty(); }); }
+for (const k of ['oYT', 'oDY', 'oCH', 'oKTV', 'oKTVV', 'oLoud', 'oAI', 'oCopy']) { const v = LS.getItem('mv.' + k); if (v != null) $(k).checked = v === '1'; $(k).addEventListener('change', () => LS.setItem('mv.' + k, $(k).checked ? '1' : '0')); }
 $('english').addEventListener('change', () => { if (S.cues.length && !S.busy) { english(); showEditor(); edited(); } });
 $('ktvMode').addEventListener('change', () => { S.ktv = null; });
 $('title').addEventListener('input', () => pvDirty());
@@ -118,6 +120,8 @@ $('keyFile').onchange = async e => {
 // 裝置：自動判斷＋可自己改；手機第一次用，預設只做比較輕的幾樣
 S.pvTall = PHONE; $('device').value = DEV; $('devNow').textContent = PHONE ? '📱 手機模式' : '💻 電腦模式';
 $('device').onchange = () => { if (S.busy || (S.cues.length && !confirm('換模式要重新整理網頁，目前丟進來的檔案要再丟一次，確定嗎？'))) { $('device').value = DEV; return; } LS.setItem('mv.device', $('device').value); location.reload(); };
+if (LITE && LS.getItem('mv.vq') == null) $('vq').value = '720';
+$('vidTip').hidden = !PHONE;
 if (PHONE) for (const k of ['oYT', 'oKTVV']) if (LS.getItem('mv.' + k) == null) $(k).checked = false;
 // 文字顏色（KTV 和歌詞影片分開），記在瀏覽器
 let COL = { ...DEF_COLORS };
@@ -135,13 +139,15 @@ for (const k of ['kAuto', 'lAuto']) $('c_' + k).addEventListener('change', () =>
 for (const b of document.querySelectorAll('[data-ktvset]')) b.onclick = () => { const [kt, kc, ku, ks] = b.dataset.ktvset.split(','); Object.assign(COL, { kt, kc, ku, ks, kAuto: false }); colorSave(); };
 $('btnColReset').onclick = () => { COL = { ...DEF_COLORS }; colorSave(); };
 colorUI();
-// KTV 字型：歌名（含演唱作詞作曲）和歌詞分開選
-const ktvFonts = () => loadKtvFonts(import.meta.url, [$('ktvTF').value, $('ktvLF').value]);
-for (const k of ['ktvTF', 'ktvLF']) {
-  for (const f of KTV_FONTS) $(k).add(new Option(f.name, f.id));
-  const v = LS.getItem('mv.' + k); $(k).value = KTV_FONTS.some(f => f.id === v) ? v : 'round';
-  $(k).addEventListener('change', async () => { if (!S.pvK) return; try { await ktvFonts(); pvDirty(); } catch (e) { log(e.message, true); } });
-}
+// 字型：歌詞影片、KTV 的歌名和歌詞分開選
+const fline = () => (S.cues.find(c => c.text)?.text || AL.parseLyrics($('lyrics').value)[0]?.text || '聽見你的聲音 溫柔了歲月');
+const SLOTS = [{ id: 'vTF', name: '影片歌名', def: 'hand', sample: () => songName() }, { id: 'vLF', name: '影片歌詞', def: 'hand', sample: fline }, { id: 'ktvTF', name: 'KTV 歌名（含演唱作詞作曲）', def: 'round', sample: () => songName() }, { id: 'ktvLF', name: 'KTV 歌詞', def: 'round', sample: fline }];
+for (const s of SLOTS) { $(s.id).dataset.want = LS.getItem('mv.' + s.id) || s.def; $(s.id).addEventListener('change', () => LS.setItem('mv.' + s.id, $(s.id).value)); }
+const FU = fontUI(SLOTS, () => useFonts().then(pvDirty, e => log(e.message, true)));
+const ktvFonts = async () => { await FU.ready; return loadKtvFonts(import.meta.url, [$('ktvTF').value, $('ktvLF').value]); };
+/** 歌詞影片的字型：先下載再套用（預覽和出片前都要叫） */
+async function useFonts() { await FU.ready; const a = $('vTF').value, b = $('vLF').value; await loadKtvFonts(import.meta.url, [a, b]); setFonts(a, b); if (S.pvK) await ktvFonts(); }
+useFonts().then(pvDirty, () => { });
 startBg($('bg'), () => S.busy || S.nogpu, PHONE);   // 背景動畫
 // 影片樣式
 { const all = /[?&]styles=all/.test(location.search), list = STYLES.filter(s => s.on || all); for (const s of list) $('style').add(new Option(s.name, s.id)); $('styleBox').hidden = list.length < 2; const v = LS.getItem('mv.style'); $('style').value = list.some(s => s.id === v) ? v : 'ring'; }
@@ -156,8 +162,8 @@ async function take(list) {
   $('btnGo').disabled = $('btnSub').disabled = $('btnRender').disabled = true;
   const fs = [...list], a = fs.find(f => isAudio(f) && !/\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name)) || fs.find(isAudio);
   if (a) {   // 換新歌：上一首的東西全部清掉（LOGO 也是，沒放就沒有）
-    if (S.logo && S.file) setLogo(null);
-    Object.assign(S, { file: a, audio: null, spec: null, cues: [], lines: [], cover: null, srt: null, copy: null, clips: null, clipsMine: false, ktv: null, ktvBad: '', autoEn: '', heard: null, usedLy: '', copyEd: {} });
+    if (S.logo && S.file) setLogo(null); if (LITE) { JOB.song = false; jobSave(); }
+    Object.assign(S, { file: a, audio: null, spec: null, cues: [], lines: [], cover: null, coverBlob: null, resumeId: null, jobFile: null, srt: null, copy: null, clips: null, clipsMine: false, ktv: null, ktvBad: '', autoEn: '', heard: null, usedLy: '', copyEd: {} });
     $('title').value = a.name.replace(/\.[^.]+$/, ''); $('lyrics').value = $('english').value = ''; $('s3').hidden = $('sClip').hidden = $('sCopy').hidden = true; relistenState(); clipPlace(false); $('log').replaceChildren(); clearOuts(); stopTap(); $('au').pause(); $('au').removeAttribute('src');
   }
   for (const f of fs) {
@@ -166,18 +172,19 @@ async function take(list) {
     if (/\.srt$/i.test(f.name)) { S.srt = await readText(f); S.srtName = f.name; }
     else if (/\.txt$/i.test(f.name)) { const t = await readText(f); if (/英文/.test(f.name) || t.split('\n').filter(l => /[|｜]/.test(l)).length > 3) $('english').value = t; else $('lyrics').value = t; }
     else if (f.type.startsWith('image/') && /logo|標誌|商標/i.test(f.name)) { try { await setLogo(f); } catch { log('這張 LOGO 圖讀不到', true); } }
-    else if (f.type.startsWith('image/')) { try { S.cover = await bmp(f); S.coverUrl = URL.createObjectURL(f); } catch { log('這張圖讀不到：' + f.name, true); } }
+    else if (f.type.startsWith('image/')) { try { await setCover(f); } catch { log('這張圖讀不到：' + f.name, true); } }
     else log('這種檔案用不到：' + f.name, true);
   }
   if (a && !S.cover) await embedded(a);
   showGot(); pvDirty();
 }
+async function setCover(b) { S.cover = await bmp(b); S.coverBlob = b; S.coverN = b.size; S.coverUrl = URL.createObjectURL(b); }
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=2.9');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=3.0');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
-    if (im && S.file === f && !S.cover) { const b = new Blob([im.data], { type: im.mimeType }); S.cover = await bmp(b); S.coverUrl = URL.createObjectURL(b); }
+    if (im && S.file === f && !S.cover) await setCover(new Blob([im.data], { type: im.mimeType }));
     inp.dispose?.();
   } catch { }
 }
@@ -208,15 +215,27 @@ function asrAsk(y, opt) {
     };
     asr.onerror = e => { const m = new Error('語音辨識開不起來，請確認網路正常再試一次' + (e.message ? `（${e.message}）` : '')); asr?.jobs.forEach(j => j.no(m)); killAsr(); };
   }
-  return new Promise((ok, no) => { const id = ++seq; asr.jobs.set(id, { ok, no }); const c = y.slice(); asr.postMessage({ id, y: c, lang: $('lang').value, lite: LITE, nogpu: S.nogpu, ...opt }, [c.buffer]); });
+  return new Promise((ok, no) => { const id = ++seq; asr.jobs.set(id, { ok, no }); const c = y.slice(); asr.postMessage({ id, y: c, lang: $('lang').value, lite: LITE, lv: LITE ? +LS.getItem('mv.lv') || 0 : 0, nogpu: S.nogpu, ...opt }, [c.buffer]); });
 }
 function killAsr() { if (asr) { asr.terminate(); asr.jobs.forEach(j => j.no(new Stop('已停止'))); asr = null; } }
 
+/** 手機：切成一段一段聽（在安靜的地方切），每段聽完就存起來；網頁被關掉也能從那段接著聽 */
+async function listenParts(y) {
+  const n = y.length, key = [songName(), Math.round(n / 16000), $('lang').value, S.ktv ? 'k' : ''].join('|'); let at = 0, all = [];
+  try { const o = JSON.parse(LS.getItem('mv.asr') || 'null'); if (o?.key === key) { at = o.at; all = o.all; log(`從上次聽到的地方（${mmss(at / 16000)}）接著聽`); } } catch { }
+  while (at < n - 1600) {
+    check(); let end = Math.min(n, at + 28 * 16000);
+    if (end < n) { let best = Infinity, bi = end; for (let p = at + 20 * 16000; p + 3200 <= end; p += 1600) { let s = 0; for (let i = p; i < p + 3200; i += 4) s += y[i] * y[i]; if (s < best) { best = s; bi = p + 1600; } } end = bi; }
+    prog('正在聽歌、對字幕時間', at / n); all.push(...await asrAsk(y.subarray(at, end), { off: at / 16000 })); at = end;
+    try { LS.setItem('mv.asr', JSON.stringify({ key, at, all })); } catch { }
+  }
+  LS.removeItem('mv.asr'); LS.removeItem('mv.lvN'); return all;
+}
 async function listen(lines, base) {
-  const y = await AU.to16k(S.ktv?.mono || S.audio.mono), dur = y.length / 16000;
+  const y = S.ktv?.y16 || S.audio.y16, dur = y.length / 16000;
   prog('準備語音辨識', 0);
-  let heard = base || await asrAsk(y, { long: true }); check(); S.heard = heard; S.heardLang = $('lang').value;
-  const y2 = S.ktv ? await AU.to16k(S.audio.mono) : y;   // 合唱、喊口號常被當和聲拿掉，補聽第二輪改聽原曲
+  let heard = base || await (LITE ? listenParts(y) : asrAsk(y, { long: true })); check(); S.heard = heard; S.heardLang = $('lang').value;
+  const y2 = S.ktv ? S.audio.y16 : y;   // 合唱、喊口號常被當和聲拿掉，補聽第二輪改聽原曲
   const cut = (a, b, r) => asrAsk((r === 1 ? y2 : y).subarray(Math.floor(a * 16000), Math.floor(b * 16000)), { off: a });
   if (lines.length) {
     // 沒對到的段落，換幾種切法再聽一次，有比較好才採用
@@ -258,17 +277,25 @@ function saveCues() {
     try { LS.setItem(subKey(), JSON.stringify({ t: Date.now(), ly: S.usedLy, lang: $('lang').value, cues: S.cues, chorus: S.chorus, clips: S.clipsMine ? S.clips : null })); } catch { }
   }
 }
+/** 手機：聽歌、去人聲時先把原始聲音（約 80 MB）放到磁碟，要用再拿回來 */
+function park() { const a = S.audio; if (!LITE || !a?.L) return; a.disk ||= new Blob([AU.toI16(a.L), AU.toI16(a.R)]); a.L = a.R = null; }
+async function pcm() {
+  const a = S.audio; if (a.L) return a;
+  const d = new Int16Array(await a.disk.arrayBuffer()), n = d.length / 2, f = s => { const o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = d[s + i] / 32767; return o; };
+  a.L = f(0); a.R = f(n); return a;
+}
 async function prepare() {
   if (!S.audio) {
-    prog('讀取音檔', 0);
-    let a; try { a = await AU.decode(S.file); } catch (e) { throw new Error(/[\u4e00-\u9fff]/.test(e?.message) ? e.message : '這個檔案讀不到，請換成 mp3、wav 或 mp4'); }
+    const vid = /\.(mp4|m4v|mov|webm|mkv)$/i.test(S.file.name); prog(vid ? '拆出影片裡的聲音' : '讀取音檔', vid ? 0 : null);
+    let a; try { a = await AU.decode(S.file, q => prog('拆出影片裡的聲音', q)); } catch (e) { throw new Error(/[\u4e00-\u9fff]/.test(e?.message) ? e.message : '這個檔案讀不到，請換成 mp3、wav 或 mp4'); }
     if (a.dur < 3) throw new Error('音檔太短了');
-    a.mono = AU.toMono(a.L, a.R); S.audio = a;
+    check(); const y = AU.toMono(a.L, a.R);
+    a.pw = []; for (let k = 0; k < a.dur; k++) { let s = 0; for (let i = k * AU.SR; i < Math.min(y.length, (k + 1) * AU.SR); i += 8) s += y[i] * y[i]; a.pw.push(s); }
+    a.pk = peaksOf(y); S.spec = await AU.spectrum(y, q => prog('分析音樂', q)); check(); a.y16 = await AU.to16k(y); S.audio = a;
   }
-  if (!S.au || S.auFile !== S.file) { if (S.au) URL.revokeObjectURL(S.au); S.au = URL.createObjectURL(S.file); S.auFile = S.file; $('au').src = S.au; }
-  check();
-  if (!S.spec) { S.spec = await AU.spectrum(S.audio.mono, p => prog('分析音樂', p)); }
-  check(); await loadFonts(import.meta.url); check();
+  await saveJob();
+  if (!S.au || S.auFile !== S.file) { if (S.au) URL.revokeObjectURL(S.au); S.au = URL.createObjectURL(S.audio.src); S.auFile = S.file; $('au').src = S.au; }
+  check(); await loadFonts(import.meta.url); await useFonts(); check();
 }
 async function subtitles(force) {
   S.lines = AL.parseLyrics($('lyrics').value);
@@ -281,7 +308,7 @@ async function subtitles(force) {
     const h = AL.parseSrt(S.srt); if (!h.length) throw new Error('這個 srt 字幕檔裡沒有內容');
     cues = texts.length ? AL.align(h, texts, S.audio.dur) : h.map(c => ({ ...c, text: $('lang').value === 'zh' ? AL.toTrad(c.text) : c.text, ratio: 1 }));
   } else {
-    if (wantKtv()) await ktvTry();   // 先去人聲，拿乾淨的主唱來聽，又準、又能抓每個字的時間
+    if (wantKtv()) await ktvTry(); park();   // 先去人聲，拿乾淨的主唱來聽，又準、又能抓每個字的時間
     const t0 = performance.now(), base = !force && S.heard && S.heardLang === $('lang').value ? S.heard : null, h = await listen(texts, base);
     cues = texts.length ? AL.align(h, texts, S.audio.dur) : AL.heardToLines(h, $('lang').value);
     cues.forEach(c => { c.s = Math.max(0, c.s - 0.15); if (c.tk) c.tk = c.tk.map(v => v && [Math.max(0, v[0] - 0.15), v[1]]); });   // 辨識出來的時間普遍晚 0.15 秒左右
@@ -292,7 +319,7 @@ async function subtitles(force) {
   if (!S.cues.length) throw new Error('沒有聽到歌詞。如果是純音樂，請勾「純音樂，不要字幕」');
   S.chorus = AL.guessChorus(S.lines, S.cues); if (!S.clipsMine) { S.clips = old?.clips || null; S.clipsMine = !!old?.clips; }   // 自己選過的段落留著
   const weak = S.cues.filter(c => c.ratio < 0.5).length;
-  log(`字幕 ${S.cues.length} 句` + (weak ? `，其中 ${weak} 句沒把握（紅底），請聽一下` : texts.length ? '，全部有對到' : '，是程式自己聽的，會有錯字，貼上歌詞會準很多'));
+  log(`字幕 ${S.cues.length} 句` + (weak ? `，其中 ${weak} 句沒把握（紅底），請聽一下` : texts.length ? '，全部有對到' : S.srt && !force ? '，照你給的字幕檔' : '，是程式自己聽的，會有錯字，貼上歌詞會準很多'));
   S.usedLy = $('lyrics').value; english(); saveCues();
 }
 function english() { if ($('english').value.trim()) { S.cues.forEach(c => c.en = ''); log(`英文翻譯對到 ${AL.attachEnglish(S.cues, $('english').value)}／${S.cues.length} 句`); } }
@@ -303,11 +330,13 @@ async function ai() {
     try {
       if ($('lang').value !== 'en' && !S.cues.some(c => c.en)) { prog('翻成英文'); const en = await translate(key, info, S.cues.map(c => c.text)); check(); S.cues.forEach((c, i) => c.en = en[i] || ''); $('english').value = S.cues.map(c => `${c.text} | ${c.en}`).join('\n'); log('英文翻好了'); saveCues(); }
     } catch (e) { if (e instanceof Stop) throw e; log('翻英文失敗，這次不放英文：' + zh(e), true); }
-    check();
+    check(); if (!$('oCopy').checked) return noCopy();
     try { prog('寫文案'); const c = await writeCopy(key, info, S.cues, S.lines); check(); setCopy(c); log('文案寫好了'); return; } catch (e) { if (e instanceof Stop) throw e; log('寫文案失敗，改用基本版：' + zh(e), true); }
   }
+  if (!$('oCopy').checked) return noCopy();
   setCopy(basicCopy(info, S.cues, S.lines));
 }
+function noCopy() { S.copy = null; S.copyEd = {}; S.copyN = null; $('sCopy').hidden = true; for (const o of S.outs.filter(o => /_(YT|抖音)文案\.txt$/.test(o.name))) { URL.revokeObjectURL(o.url); o.el.remove(); S.outs.splice(S.outs.indexOf(o), 1); } }
 // ---------- 文案與標籤 ----------
 const copyInfo = () => ({ title: songName(), artist: $('artist').value.trim(), lyricist: $('lyricist').value.trim(), composer: $('composer').value.trim(), lang: $('lang').value, ai: $('oAI').checked });
 const FIELDS = ['title', 'desc', 'hash', 'tags', 'dy', 'dyTags'];
@@ -318,7 +347,7 @@ function setCopy(c, keep) {   // 自己改過的欄位留著（同一首歌、�
   copyCount(); copyFiles(); $('sCopy').hidden = false;
   $('copyMsg').textContent = c.ai ? 'Gemini 依歌詞寫的' : '基本版（程式依歌詞猜主題）' + ($('gkey').value.trim() ? '' : '；填 Gemini 免費金鑰會寫得更貼');
 }
-const refreshCopy = () => { if (!S.copy?.ai) setCopy(basicCopy(copyInfo(), S.cues, S.lines), true); else if (S.copy.who === who()) setCopy(S.copy.rebuild(S.cues, copyInfo())); };
+const refreshCopy = () => { if (!$('oCopy').checked) return noCopy(); if (!S.copy?.ai) setCopy(basicCopy(copyInfo(), S.cues, S.lines), true); else if (S.copy.who === who()) setCopy(S.copy.rebuild(S.cues, copyInfo())); };
 function copyCount() {
   const f = S.copy.f, set = (k, n, max, u) => { $('n_' + k).textContent = `${n}／${max} ${u}`; $('n_' + k).classList.toggle('over', n > max); };
   set('title', f.title.length, 100, '字'); set('desc', f.desc.length + f.hash.length + 2, 5000, '字（含 # 標籤）'); set('tags', f.tags.length, 500, '字');
@@ -350,6 +379,7 @@ function copyFiles() {
   }
 }
 $('btnCopy').onclick = () => { if (Object.keys(S.copyEd).length && !confirm('會蓋掉你自己改過的文案，確定嗎？')) return; run(async () => { S.copyEd = {}; await ai(); showEditor(); S.partial ||= 'copy'; }); };
+$('oCopy').addEventListener('change', () => { if (S.busy) return; if (!$('oCopy').checked) noCopy(); else if (S.cues.length || !$('s3').hidden) setCopy(basicCopy(copyInfo(), S.cues, S.lines)); });
 for (const k of ['title', 'artist', 'lyricist', 'composer', 'lang', 'oAI']) $(k).addEventListener('change', () => { if (S.copy && !S.busy) refreshCopy(); });
 
 function renderOne(job) {
@@ -363,7 +393,7 @@ function renderOne(job) {
     w.onerror = e => { w.terminate(); S.worker = null; no(new Error('出片程式開不起來 ' + (e.message || ''))); };
     const { W, H } = job, { bg, accent, top, art, hasLogo } = job.ktv ? makeKtvBg(W, H, bgOpt()) : makeStyle($('style').value, W, H, bgOpt()), m = job.audio || S.mast, o = bgOpt();
     const img = bg.transferToImageBitmap(), tr = [img], ti = top && top.transferToImageBitmap(), ai = art && art.transferToImageBitmap(); if (ti) tr.push(ti, ai);
-    w.postMessage({ W, H, bg: img, top: ti, art: ai, hasLogo, style: $('style').value, accent, cues: S.cues.map(c => ({ ...c })), spec: S.spec, total: S.audio.dur, L: m.L, R: m.R, start: job.start, dur: job.dur, fade: job.fade, ktv: !!job.ktv, title: o.title, artist: o.artist, lyricist: $('lyricist').value.trim(), composer: $('composer').value.trim(), titleFont: $('ktvTF').value, lyricFont: $('ktvLF').value, colors: colorsNow(), bitrate: LITE ? 3.5e6 : 5e6 }, tr);
+    w.postMessage({ W, H, bg: img, top: ti, art: ai, hasLogo, style: $('style').value, accent, cues: S.cues.map(c => ({ ...c })), spec: S.spec, total: S.audio.dur, L: m.L, R: m.R, start: job.start, dur: job.dur, fade: job.fade, ktv: !!job.ktv, title: o.title, artist: o.artist, lyricist: $('lyricist').value.trim(), composer: $('composer').value.trim(), titleFont: $(job.ktv ? 'ktvTF' : 'vTF').value, lyricFont: $(job.ktv ? 'ktvLF' : 'vLF').value, colors: colorsNow(), scale: $('vq').value === '720' ? 2 / 3 : 1, disk: job.disk, bitrate: $('vq').value === '720' ? 2.8e6 : 5e6 }, tr);
   });
 }
 let autoC = null;
@@ -374,7 +404,7 @@ function chorusSpan() {
   const [a, b] = S.chorus, st = Math.max(0, c[a].s - 1.2), en = Math.min(S.audio.dur, Math.max(c[b].e + 2, st + 4)); return [st, en - st];
 }
 function loudest(n) { // 純音樂：找最大聲的一段
-  const y = S.audio.mono, p = []; for (let i = 0; i < S.audio.dur; i++) { let s = 0; for (let k = i * AU.SR; k < Math.min(y.length, (i + 1) * AU.SR); k += 8) s += y[k] * y[k]; p.push(s); }
+  const p = S.audio.pw;
   let best = 0, bs = -1; for (let i = 0; i + n <= p.length; i++) { const s = p.slice(i, i + Math.floor(n)).reduce((a, b) => a + b, 0); if (s > bs) { bs = s; best = i; } } return best;
 }
 const wantKtv = () => $('oKTV').checked || $('oKTVV').checked;
@@ -385,8 +415,9 @@ async function ktvTry() {
   try { return await ktvOnce(); } catch (e) { if (e instanceof Stop) throw e; console.error(e); S.ktvBad = zh(e); S.partial = true; log('KTV 伴奏沒做成，其他照做：' + S.ktvBad, true); return null; }
 }
 // KTV 伴奏：同一首歌只算一次
-function ktvOnce(force) {
-  if (S.ktv) return Promise.resolve(S.ktv);
+async function ktvOnce(force) {
+  if (S.ktv) return S.ktv;
+  park(); const { L, R } = await pcm(); check();
   return new Promise((ok, no) => {
     const w = new Worker(new URL('./ktv.worker.mjs?v=' + VERSION, import.meta.url), { type: 'module' }), t0 = performance.now(); S.worker = w; S.workerNo = no;
     const end = () => { w.terminate(); if (S.worker === w) S.worker = null; };
@@ -397,11 +428,11 @@ function ktvOnce(force) {
       else if (d.error) { end(); no(new Error(d.error)); }
       else if (d.fell) { end(); log('高品質去人聲這台跑不動，改用快速版', true); ktvOnce('lite').then(ok, no); }
       else if (d.slow) log('這台沒有顯示晶片加速，去人聲會很久，請耐心等', true);
-      else if (d.done) { end(); S.ktv = d.done; log(`KTV 伴奏好了（${d.done.q === 'high' ? '高品質' : '快速'}），花 ${mmss((performance.now() - t0) / 1000)}（音量 ${d.done.lufs.toFixed(1)} LUFS）`); ok(S.ktv); }
+      else if (d.done) { end(); const k = d.done; AU.to16k(k.mono).then(async y => { k.y16 = y; delete k.mono; S.ktv = k; if (LITE && JOB.id) try { await kv('readwrite', s => s.put({ id: JOB.id, d: k }, 'job.ktv')); } catch { } log(`KTV 伴奏好了（${d.done.q === 'high' ? '高品質' : '快速'}），花 ${mmss((performance.now() - t0) / 1000)}（音量 ${k.lufs.toFixed(1)} LUFS）`); ok(S.ktv); }).catch(no); }
       else prog(d.msg || '去主唱、留和聲', d.p ?? 0);
     };
     w.onerror = e => { end(); no(new Error('去人聲程式開不起來，請確認網路 ' + (e.message || ''))); };
-    w.postMessage({ L: S.audio.L, R: S.audio.R, mode: force || (LITE && $('ktvMode').value === 'auto' ? 'lite' : $('ktvMode').value), nogpu: S.nogpu });
+    w.postMessage({ L, R, mode: force || (LITE && $('ktvMode').value === 'auto' ? 'lite' : $('ktvMode').value), nogpu: S.nogpu }, LITE ? [L.buffer, R.buffer] : []); if (LITE) S.audio.L = S.audio.R = null;
   });
 }
 /** 段落 → 出片工作；keep：不要蓋掉已經做好、但時間不同的段落（改同一張卡再剪一次時） */
@@ -416,18 +447,58 @@ function clipJobs(list, keep) {
   return jobs;
 }
 async function loudness() {
+  killAsr();   // 聽歌模型佔好幾百 MB，出片前一定要放掉（手機做到一半被關掉的主因）
+  const a = S.audio;
   if ($('oLoud').checked) {
-    if (!S.audio.mast) { prog('調整音量'); await new Promise(r => setTimeout(r, 30)); const m = AU.master(S.audio.L, S.audio.R); S.audio.mast = { ...m, L: AU.toI16(m.L), R: AU.toI16(m.R) }; log(`音量 ${S.audio.mast.before.toFixed(1)} → ${S.audio.mast.after.toFixed(1)} LUFS`); }
-    S.mast = S.audio.mast;
-  } else S.mast = { L: S.audio.L, R: S.audio.R };
+    if (!a.mast) { prog('調整音量'); await new Promise(r => setTimeout(r, 30)); const { L, R } = await pcm(), m = AU.master(L, R); a.mast = { before: m.before, after: m.after, L: AU.toI16(m.L), R: AU.toI16(m.R) }; log(`音量 ${a.mast.before.toFixed(1)} → ${a.mast.after.toFixed(1)} LUFS`); }
+    S.mast = a.mast;
+  } else if (LITE) { if (!a.raw) { const { L, R } = await pcm(); a.raw = { L: AU.toI16(L), R: AU.toI16(R) }; } S.mast = a.raw; }
+  else S.mast = { L: a.L, R: a.R };
+  park();
 }
 async function renderJobs(jobs) {
+  if (LITE) {   // 手機：先把預覽佔的記憶體放掉；上次做一半沒用的檔案刪掉
+    galFree(scene); scene = null; dirty = true;
+    try { const keep = new Set([...JOB.done.map(d => d.file), ...S.outs.map(o => o.blob.name)]), all = []; for await (const n of (await outDir()).keys()) all.push(n); for (const n of all) if (!keep.has(n)) await outDel(n); } catch { }
+  }
   for (const j of jobs) {
-    check(); const t0 = performance.now(), r = await renderOne(j);
-    addOut(j.name, new Blob([r.done], { type: 'video/mp4' })); S.outs[S.outs.length - 1].sig = j.sig; if (j.cover) addOut(j.cover, r.cover);
+    check(); const t0 = performance.now(), key = LITE ? jobSig(j) : '', old = key && JOB.done?.find(d => d.name === j.name && d.key === key);
+    if (old) { try { addOut(j.name, await outFile(old.file)); S.outs[S.outs.length - 1].sig = j.sig; if (j.cover) { const c = await kv('readonly', s => s.get('job.c.' + old.file)); if (c) addOut(j.cover, c); } log(`${j.label}上次已經做好，直接拿來用`); continue; } catch { } }
+    if (LITE) j.disk = `${Date.now()}_${Math.floor(Math.random() * 1e6)}.mp4`;
+    const r = await renderOne(j), blob = r.file ? await outFile(r.file) : new Blob([r.done], { type: 'video/mp4' });
+    addOut(j.name, blob); S.outs[S.outs.length - 1].sig = j.sig; if (j.cover) addOut(j.cover, r.cover);
+    if (r.file) { const was = JOB.done.filter(d => d.name === j.name); JOB.done = [...JOB.done.filter(d => d.name !== j.name), { name: j.name, key, file: r.file }]; jobSave(); if (j.cover) await kv('readwrite', s => s.put(r.cover, 'job.c.' + r.file)).catch(() => { }); for (const d of was) await outDel(d.file); }
     log(`${j.label}完成（${mmss(j.dur)}，花 ${mmss((performance.now() - t0) / 1000)}）`);
     if (r.acodec !== 'aac') log('這個瀏覽器沒有 AAC 音訊，影片用 Opus；若上傳平台不收，請改用 Chrome 或 Edge', true);
   }
+}
+// ---------- 手機：把這首歌和做好的影片記在瀏覽器裡，網頁被關掉可以接著做 ----------
+let JOB = { done: [] }; try { JOB = { done: [], ...JSON.parse(LS.getItem('mv.job') || '{}') }; } catch { }
+const jobSave = () => { try { LS.setItem('mv.job', JSON.stringify(JOB)); } catch { } };
+const outDir = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('mv-out', { create: true });
+const outFile = async n => { const f = await (await (await outDir()).getFileHandle(n)).getFile(); if (!f.size) throw new Error('空的'); return f; };
+const outDel = async n => { try { await (await outDir()).removeEntry(n); } catch { } try { await kv('readwrite', s => s.delete('job.c.' + n)); } catch { } };
+const jobSig = j => { const s = JSON.stringify([$('style').value, COL, $('vTF').value, $('vLF').value, $('ktvTF').value, $('ktvLF').value, $('vq').value, $('oLoud').checked, songName(), $('artist').value, $('suffix').value, $('lyricist').value, $('composer').value, !!S.logo, S.cover?.width, S.cover?.height, S.coverN, S.logoN, j.start, j.dur, j.W, !!j.ktv, S.ktv?.q, S.cues.map(c => [c.s, c.e, c.text, c.en, c.ct])]); let h = 5381, g = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h = (h * 33 ^ c) | 0; g = (g * 31 + c) | 0; } return `${h}.${g}.${s.length}`; };
+async function saveJob() {
+  if (!LITE) return;
+  const F = ['title', 'artist', 'lyricist', 'composer', 'lyrics', 'english'], id = S.resumeId || `${S.file.name}|${S.file.size}|${Math.round(S.audio?.dur || 0)}`;
+  if (JOB.id !== id) { JOB = { id, done: [] }; try { const all = []; for await (const n of (await outDir()).keys()) all.push(n); for (const n of all) await outDel(n); } catch { } try { await kv('readwrite', s => s.delete('job.ktv')); } catch { } }
+  Object.assign(JOB, { f: Object.fromEntries(F.map(k => [k, $(k).value])), srt: S.srt, srtName: S.srtName, name: S.file.name });
+  try {
+    if (S.jobFile !== S.file) { const b = S.audio.src; if (b.size < 250e6) { await kv('readwrite', s => s.put(new Blob([b], { type: b.type }), 'job.song')); JOB.song = true; } else JOB.song = false; S.jobFile = S.file; }
+    for (const [k, b] of [['cover', S.coverBlob], ['logo', S.logo ? S.logoBlob : null]]) { if (b) await kv('readwrite', s => s.put(new Blob([b], { type: b.type }), 'job.' + k)); else await kv('readwrite', s => s.delete('job.' + k)); }
+  } catch (e) { console.warn('記不住這首歌', e); JOB.song = false; }
+  jobSave();
+}
+/** 網頁被關掉後，把上次的歌、封面、歌詞放回來接著做 */
+async function resumeJob() {
+  const get = k => kv('readonly', s => s.get('job.' + k)).catch(() => null), song = await get('song'); if (!song) return alert('找不到上次的歌，請再丟一次檔案');
+  const J = JOB, f = new File([song], J.name || '歌.m4a', { type: song.type });
+  await take([f]); S.srt = J.srt || null; S.srtName = J.srtName;
+  for (const [k, v] of Object.entries(J.f || {})) $(k).value = v;
+  const c = await get('cover'), l = await get('logo'); if (c) await setCover(c); if (l) await setLogo(l);
+  const k = await get('ktv'); if (k?.id === J.id) S.ktv = k.d;
+  S.jobFile = f; S.resumeId = J.id; JOB.song = true; jobSave(); showGot(); liveHide(); $('btnGo').onclick();
 }
 /** 只剪段落：不清掉已經做好的檔案，也不重做整首和 KTV */
 async function makeClips(list) {
@@ -489,14 +560,14 @@ async function relisten() {
     if (S.busy) { $('btnStop').onclick(); prog('正在停止，停好就開始重聽…'); while (S.busy) await new Promise(r => setTimeout(r, 200)); }
     if (S.file !== f) return;
     $('prog').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    await run(async () => { $('log').replaceChildren(); await prepare(); await subtitles(true); showEditor(); refreshCopy(); S.partial ||= 're'; $('s3').scrollIntoView({ behavior: 'smooth' }); });
+    LS.removeItem('mv.asr'); await run(async () => { $('log').replaceChildren(); await prepare(); await subtitles(true); showEditor(); refreshCopy(); S.partial ||= 're'; $('s3').scrollIntoView({ behavior: 'smooth' }); });
   } finally { relistening = false; }
 }
 $('btnRelisten').onclick = $('btnRelisten2').onclick = relisten;
 addEventListener('beforeunload', e => { if (S.busy) e.preventDefault(); });
 
 // 有些檔案瀏覽器拆得出聲音、但播不出來：改播轉好的 WAV
-$('au').onerror = () => { if (!S.audio || !$('au').getAttribute('src') || S.auWav === S.file) return; S.auWav = S.file; URL.revokeObjectURL(S.au); S.au = URL.createObjectURL(AU.wavBlob(S.audio.L, S.audio.R)); $('au').src = S.au; };
+$('au').onerror = async () => { if (!S.audio || !$('au').getAttribute('src') || S.auWav === S.file) return; const f = S.auWav = S.file; while (S.busy) await new Promise(r => setTimeout(r, 500)); if (S.file !== f || !S.audio) return; const a = await pcm(); URL.revokeObjectURL(S.au); S.au = URL.createObjectURL(AU.wavBlob(a.L, a.R)); park(); $('au').src = S.au; };
 
 // ---------- 字幕編輯 ----------
 let scene = null, dirty = true, rowsEl = [];
@@ -511,7 +582,7 @@ function galLines() {
   const k = Math.max(0, Math.min(l.length - 4, Math.floor(l.length * 0.35))); l = l.slice(k, k + 4);
   return l.length ? l : ['這裡會放你的歌詞', '唱到哪裡 亮到哪裡', '換一張封面 顏色也會跟著換', '喜歡哪一種 就點哪一種'];
 }
-const galKey = () => [galId(S.cover), galId(S.logo), songName(), $('artist').value.trim(), $('suffix').value.trim(), JSON.stringify(COL), GAL.tall, galLines().join('|')].join('¦');
+const galKey = () => [galId(S.cover), galId(S.logo), songName(), $('artist').value.trim(), $('suffix').value.trim(), JSON.stringify(COL), $('vTF').value, $('vLF').value, GAL.tall, galLines().join('|')].join('¦');
 function galScene(id) {
   const [W, H] = GAL.tall ? [1080, 1920] : [1920, 1080], cues = galLines().map((t, i) => ({ s: i * 2 + 0.2, e: i * 2 + 1.9, text: t, en: '' }));
   return makeScene({ colors: colorsNow(), W, H, ...makeStyle(id, W, H, bgOpt()), style: id, title: songName(), artist: $('artist').value.trim(), cues, spec: GAL_SPEC, total: 60 });
@@ -524,7 +595,7 @@ function galDirty() { clearTimeout(galT); galT = setTimeout(galRun, 400); }
 async function galRun() {
   if (!GAL.seen || S.busy) return;
   const key = galKey(), id = $('style').value, me = ++GAL.run; galPick();
-  try { await loadFonts(import.meta.url); } catch { }
+  try { await loadFonts(import.meta.url); await useFonts(); } catch { }
   if (me !== GAL.run || S.busy) return;
   try {
     if (!GAL.scene || GAL.sceneKey !== key + id) { galFree(GAL.scene); GAL.scene = null; GAL.scene = galScene(id); GAL.sceneKey = key + id; }
@@ -555,7 +626,7 @@ setInterval(() => {   // 選到的那一種會動
   try { galPaint($('stBig'), GAL.scene, performance.now() / 1000 % 8, GAL.tall ? 360 : 720); } catch { }
 }, PHONE ? 120 : 66);
 function showEditor() {
-  $('s3').hidden = $('sClip').hidden = false; relistenState(); if (!S.copy) setCopy(basicCopy(copyInfo(), S.cues, S.lines)); dirty = true; const tb = $('tbl').tBodies[0]; tb.replaceChildren(); rowsEl = []; onRow = -1;
+  $('s3').hidden = $('sClip').hidden = false; relistenState(); if (!S.copy && $('oCopy').checked) setCopy(basicCopy(copyInfo(), S.cues, S.lines)); dirty = true; const tb = $('tbl').tBodies[0]; tb.replaceChildren(); rowsEl = []; onRow = -1;
   S.cues.forEach((c, i) => {
     const tr = tb.insertRow(); rowsEl.push(tr); if (c.ratio < 0.5) tr.className = 'weak';
     const cell = () => tr.insertCell(), btn = (t, tip, f) => { const b = document.createElement('button'); b.textContent = t; b.title = tip; b.onclick = f; return b; };
@@ -607,13 +678,13 @@ function showClips() {
 $('au').addEventListener('timeupdate', () => { if (clipStop != null && $('au').currentTime >= clipStop) { clipStop = null; $('au').pause(); } });
 $('au').addEventListener('pause', () => { clipStop = null; });
 // 波形：拖空白處＝重新選一段；拖左右邊線＝調整；拖中間＝整段移動
-function peaks() {
-  if (S.peaks?.of === S.audio) return S.peaks.v;
-  const y = S.audio.mono, n = 800, v = new Float32Array(n), st = y.length / n; let mx = 1e-6;
+function peaksOf(y) {
+  const n = 800, v = new Float32Array(n), st = y.length / n; let mx = 1e-6;
   for (let i = 0; i < n; i++) { let m = 0; for (let k = Math.floor(i * st); k < (i + 1) * st; k += 16) m = Math.max(m, Math.abs(y[k] || 0)); v[i] = m; mx = Math.max(mx, m); }
   for (let i = 0; i < n; i++) v[i] /= mx;
-  S.peaks = { of: S.audio, v }; return v;
+  return v;
 }
+const peaks = () => S.audio.pk;
 function waveBox(c, onChange, onDone) {
   const cv = document.createElement('canvas'), W = cv.width = 1200, H = cv.height = 168, x = cv.getContext('2d'), T = S.audio.dur, p = peaks(); cv.className = 'wave';
   cv.draw = () => {
@@ -663,7 +734,7 @@ function tick() { if (!ticking) { ticking = true; requestAnimationFrame(loop); }
 function loop() {
   if ($('s3').hidden || !S.audio || !S.spec) { ticking = false; return; }
   const t = $('au').currentTime || 0, cv = $('pv');
-  if (dirty) {
+  if (dirty && !(LITE && S.busy)) {
     const [W, H] = S.pvTall ? [1080, 1920] : [1920, 1080]; cv.width = W / 2; cv.height = H / 2;
     try { if (S.pvK) fillCt(S.cues, S.ktv?.rms, true); scene = S.pvK ? new KtvScene({ W, H, ...makeKtvBg(W, H, bgOpt()), title: songName(), artist: $('artist').value.trim(), lyricist: $('lyricist').value.trim(), composer: $('composer').value.trim(), titleFont: $('ktvTF').value, lyricFont: $('ktvLF').value, cues: S.cues, total: S.audio.dur, colors: colorsNow() }) : makeScene({ colors: colorsNow(), W, H, ...makeStyle($('style').value, W, H, bgOpt()), style: $('style').value, title: songName(), artist: $('artist').value.trim(), cues: S.cues, spec: S.spec, total: S.audio.dur }); dirty = false; lastT = -1; } catch (e) { console.error(e); }
   }
@@ -699,7 +770,7 @@ function addOut(name, blob, text) {
   const old = S.outs.findIndex(o => o.name === name); if (old >= 0) { URL.revokeObjectURL(S.outs[old].url); S.outs[old].el.remove(); S.outs.splice(old, 1); }
   S.outs.push({ name, blob, url, el: d });
   if (/mp3$/.test(name)) { const v = document.createElement('audio'); v.src = url; v.controls = true; v.preload = 'metadata'; d.append(v); }
-  else if (/mp4$/.test(name)) { const v = document.createElement('video'); v.src = url; v.controls = true; v.preload = 'metadata'; d.append(v); }
+  else if (/mp4$/.test(name)) { const v = document.createElement('video'); v.src = url; v.controls = true; v.preload = PHONE ? 'none' : 'metadata'; d.append(v); }
   else if (/jpg$/.test(name)) { const i = new Image(); i.src = url; d.append(i); }
   else if (text) { const t = document.createElement('textarea'); t.value = text; t.readOnly = true; d.append(t); const b = document.createElement('button'); b.textContent = '複製'; b.className = 'ghost'; b.onclick = async () => { await navigator.clipboard.writeText(t.value); b.textContent = '已複製'; setTimeout(() => b.textContent = '複製', 1500); }; d.append(b, ' '); }
   const a = document.createElement('a'); a.href = url; a.download = name; a.textContent = `⬇ ${name}（${blob.size > 1e6 ? (blob.size / 1e6).toFixed(1) + ' MB' : Math.ceil(blob.size / 1000) + ' KB'}）`; d.append(a); if (PHONE && navigator.canShare) {   // 手機：直接分享或存到相簿
@@ -722,6 +793,18 @@ $('btnSaveAll').onclick = async () => {
 };
 
 // ---------- 開場 ----------
+// 上次做到一半被關掉（手機記憶體不夠、滑掉）：說清楚停在哪，手機可以接著做
+(async () => {
+  let r = null; try { r = JSON.parse(LS.getItem('mv.run') || 'null'); } catch { } if (!r) return;
+  try { if ((await navigator.locks.query()).held.some(l => l.name === 'mv.run')) return; } catch { }   // 另一個分頁正在做
+  LS.removeItem('mv.run'); if (Date.now() - r.t > 7 * 864e5) return;
+  let tip = '';
+  if (LITE && /聽歌|語音辨識|補聽/.test(r.msg)) { const n = (+LS.getItem('mv.lvN') || 0) + (LS.getItem('mv.asr') ? 1 : 2), lv = Math.min(2, (+LS.getItem('mv.lv') || 0) + (n > 1 ? 1 : 0)); LS.setItem('mv.lvN', n > 1 ? 0 : n); LS.setItem('mv.lv', lv); tip = n < 2 ? '' : lv === 1 ? '這次會改用比較小的語音模型' : '這次會改用最省記憶體的方式聽歌（比較慢）'; }
+  const can = LITE && JOB.song && await kv('readonly', s => s.count('job.song')).catch(() => 0);
+  liveNote('fail', '剛才做到一半，網頁被關掉了', `⚠ 停在「${r.msg}」，多半是手機記憶體不夠。${tip}${can ? (tip ? '。' : '') + '按「接著做」會從做完的地方繼續' : '請把檔案再丟一次'}；先關掉其他 App 會更穩`);
+  $('liveGo').hidden = !can;
+})();
+$('liveGo').onclick = () => { if (S.busy) return; $('liveGo').hidden = true; resumeJob().catch(e => log(zh(e), true)); };
 // 有沒有圖形加速？沒有的話：教怎麼開，並改用多核心處理器
 S.gpuP = (async () => {
   let a = null; if (!/[?&]nogpu=1/.test(location.search)) try { a = await navigator.gpu?.requestAdapter(); } catch { }

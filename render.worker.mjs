@@ -1,18 +1,21 @@
 // 出片（背景工作）：一格一格畫 → 壓成 MP4
-import { loadFonts } from './draw.mjs?v=2.9';
-import { makeScene } from './styles.mjs?v=2.9';
-import { KtvScene, loadKtvFonts } from './ktvdraw.mjs?v=2.9';
-import { SR, FPS } from './audio.mjs?v=2.9';
-import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=2.9';
+import { loadFonts, setFonts } from './draw.mjs?v=3.0';
+import { makeScene } from './styles.mjs?v=3.0';
+import { KtvScene, loadKtvFonts } from './ktvdraw.mjs?v=3.0';
+import { SR, FPS } from './audio.mjs?v=3.0';
+import { Output, Mp4OutputFormat, BufferTarget, StreamTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=3.0';
 
 self.onmessage = async ({ data: o }) => {
   try {
-    await loadFonts(self.location.href); if (o.ktv) await loadKtvFonts(self.location.href, [o.titleFont, o.lyricFont]);
+    await loadFonts(self.location.href); await loadKtvFonts(self.location.href, [o.titleFont, o.lyricFont]); if (!o.ktv) setFonts(o.titleFont, o.lyricFont);
     const { W, H, L, R, start, dur, fade } = o;
-    const sc = o.ktv ? new KtvScene(o) : makeScene(o), cv = new OffscreenCanvas(W, H), x = cv.getContext('2d', { alpha: false });
-    if (!(await canEncodeVideo('avc', { width: W, height: H, bitrate: 5e6 }))) throw new Error('這個瀏覽器不能壓 H.264 影片，請改用電腦版 Chrome 或 Edge');
+    const sc = o.ktv ? new KtvScene(o) : makeScene(o), z = o.scale || 1, cw = Math.round(W * z / 2) * 2, ch = Math.round(H * z / 2) * 2, cv = new OffscreenCanvas(cw, ch), x = cv.getContext('2d', { alpha: false }); x.setTransform(cw / W, 0, 0, ch / H, 0, 0);   // 畫面照 1080p 排版，小畫質等比縮
+    if (!(await canEncodeVideo('avc', { width: cw, height: ch, bitrate: 5e6 }))) throw new Error('這個瀏覽器不能壓 H.264 影片，請改用電腦版 Chrome 或 Edge');
     const acodec = (await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SR, bitrate: 192000 })) ? 'aac' : 'opus';
-    const out = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
+    // 手機：邊做邊寫進瀏覽器的檔案區，不要整支影片放在記憶體
+    let acc = null, target = null;
+    if (o.disk) try { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('mv-out', { create: true }), fh = await d.getFileHandle(o.disk, { create: true }); acc = await fh.createSyncAccessHandle(); acc.truncate(0); target = new StreamTarget(new WritableStream({ write(c) { const n = acc.write(c.data, { at: c.position }); if (n !== c.data.byteLength) throw new Error('手機空間不夠，請先刪掉一些東西再試'); } }), { chunked: true, chunkSize: 2 ** 20 }); } catch (e) { try { acc?.close(); } catch { } acc = null; target = null; console.warn('不能寫檔案區', e); }
+    const out = new Output({ format: new Mp4OutputFormat({ fastStart: target ? false : 'in-memory' }), target: target || new BufferTarget() });
     const vs = new CanvasSource(cv, { codec: 'avc', bitrate: o.bitrate || 5e6, keyFrameInterval: 4, latencyMode: 'quality' });
     const as = new AudioSampleSource({ codec: acodec, bitrate: 192000 });
     out.addVideoTrack(vs, { frameRate: FPS }); out.addAudioTrack(as); await out.start();
@@ -35,6 +38,7 @@ self.onmessage = async ({ data: o }) => {
     await pushAudio(sn); vs.close(); as.close(); await out.finalize();
     // 封面：第 2 秒
     sc.draw(x, start + Math.min(2, dur / 2)); const cover = await cv.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+    if (acc) { acc.flush(); acc.close(); self.postMessage({ file: o.disk, cover, acodec }); return; }
     const buf = out.target.buffer; self.postMessage({ done: buf, cover, acodec }, [buf]);
   } catch (e) { self.postMessage({ error: e.message || String(e) }); }
 };

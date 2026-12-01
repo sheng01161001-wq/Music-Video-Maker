@@ -1,7 +1,12 @@
 // 畫面：背景、標題、LOGO、頻譜圈、歌詞（預覽和出片共用，主程式與背景工作都能跑）
-import { NB, FPS } from './audio.mjs?v=2.9';
-import { units, unitAt } from './ktvtime.mjs?v=2.9';
-export const FONT = '"MV Zen","MV Jason","Microsoft JhengHei",sans-serif', EM = 0.69, F = FONT;   // EM：換算成跟原本影片一樣的字級
+import { NB, FPS } from './audio.mjs?v=3.0';
+import { units, unitAt } from './ktvtime.mjs?v=3.0';
+import { BASE, fontOf, family } from './fonts.mjs?v=3.0';
+const EM = 0.69, F = BASE;   // EM：換算成跟原本影片一樣的字級
+// 歌詞影片的字型：TFONT 歌名、FONT 歌詞（含字重的完整寫法用 tf()／lf()）
+export let FONT = BASE, TFONT = BASE, LW = 400, TW = 400, LFAT = 0, TFAT = 0, CUSTOM = false;
+export function setFonts(t, l) { const a = fontOf(t || 'hand'), b = fontOf(l || 'hand'), own = x => x.file || x.mine; TFONT = family(a); FONT = family(b); TW = a.w; LW = b.w; TFAT = own(a) ? a.fat : 0; LFAT = own(b) ? b.fat : 0; CUSTOM = !!own(a); }
+export const tf = size => `${TW} ${size}px ${TFONT}`, lf = size => `${LW} ${size}px ${FONT}`;
 
 let fontsReady;
 export function loadFonts(base) {
@@ -149,11 +154,11 @@ export function makeBg(W, H, { cover, title, artist, logo, suffix, titleColor })
   let lines = title.replace(/[，,]/g, ' ').split(/\s+/).filter(Boolean); if (lines.length > 2 || !lines.length) lines = [title];
   if (lines.length === 1 && lines[0].length > 7 && /[㐀-鿿]/.test(title) && !/\s/.test(title)) { const t = lines[0], m = Math.ceil(t.length / 2); lines = [t.slice(0, m), t.slice(m)]; }
   const k = R / 215; let ts = 100 * k; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = `${ts}px ${F}`; const ww = Math.max(...lines.map(l => x.measureText(l).width)); ts = Math.min(ts, ts * R * 1.55 / ww);
+  x.font = tf(ts); const ww = Math.max(...lines.map(l => x.measureText(l).width)); ts = Math.min(ts, ts * R * 1.55 / ww);
   x.fillStyle = x.strokeStyle = titleColor || '#fff'; x.lineWidth = 2; x.lineJoin = 'round';
-  if (!logo && artist) { x.font = `${36 * k}px ${F}`; x.globalAlpha = 0.92; darkEdge(x, `-${artist}-`, cx, cy - R * (lines.length === 2 ? 0.52 : 0.38), 36 * k); x.fillText(`-${artist}-`, cx, cy - R * (lines.length === 2 ? 0.52 : 0.38)); x.globalAlpha = 1; }
-  x.font = `${ts}px ${F}`;
-  lines.forEach((l, n) => { const y = cy + R * (logo ? 0 : 0.06) + (n - (lines.length - 1) / 2) * ts * 1.12; darkEdge(x, l, cx, y, ts); x.lineWidth = 2; x.strokeText(l, cx, y); x.fillText(l, cx, y); });
+  if (!logo && artist) { x.font = tf(36 * k); x.globalAlpha = 0.92; darkEdge(x, `-${artist}-`, cx, cy - R * (lines.length === 2 ? 0.52 : 0.38), 36 * k); x.fillText(`-${artist}-`, cx, cy - R * (lines.length === 2 ? 0.52 : 0.38)); x.globalAlpha = 1; }
+  x.font = tf(ts);
+  lines.forEach((l, n) => { const y = cy + R * (logo ? 0 : 0.06) + (n - (lines.length - 1) / 2) * ts * 1.12; darkEdge(x, l, cx, y, ts); x.lineWidth = 2 + ts * TFAT; x.strokeText(l, cx, y); x.fillText(l, cx, y); });
   const accent = accentOf(cover);
   if (logo) drawLogo(x, W, H, logo, suffix, accent);
   return { bg: c, accent };
@@ -197,15 +202,15 @@ export class Scene {
       else if (chars.length > 15 && /[㐀-鿿]/.test(c.text)) { const b = Math.ceil(chars.length / 2); parts = [chars.slice(0, b).join(''), chars.slice(b).join('')]; }   // 沒空格的長句也斷行，字才不會太小
     }
     let fs = L.fs * EM * 1.06 * (this.big || 1); const mk = canvas(4, 4).getContext('2d');
-    const setF = (x, f) => { x.font = `${f}px ${F}`; x.letterSpacing = '3px'; };
+    const setF = (x, f) => { x.font = lf(f); x.letterSpacing = '3px'; };
     setF(mk, fs); const ww = Math.max(...parts.map(t => mk.measureText(t).width)); if (ww > W * 0.9) { fs *= W * 0.9 / ww; setF(mk, fs); }
     const lh = fs * 1.4, hh = Math.ceil(parts.length * lh + 40), rows = parts.map(t => ({ t, w: mk.measureText(t).width, n: [...t].filter(q => q.trim()).length }));
     const paint = fill => {
       const k = canvas(W, hh), x = k.getContext('2d'); setF(x, fs); x.textBaseline = 'middle'; x.lineJoin = 'round';
       rows.forEach((r, n) => {
         const X = (W - r.w) / 2 + 1.5, Y = 20 + lh * (n + 0.5);
-        x.save(); x.shadowColor = edgeOf(fill, 0.65); x.shadowOffsetX = 3; x.shadowOffsetY = 3; x.shadowBlur = 5; x.strokeStyle = edgeOf(fill, 0.6); x.lineWidth = 5; x.strokeText(r.t, X, Y); x.restore();
-        x.fillStyle = x.strokeStyle = fill; x.lineWidth = 1.6; x.strokeText(r.t, X, Y); x.fillText(r.t, X, Y);
+        x.save(); x.shadowColor = edgeOf(fill, 0.65); x.shadowOffsetX = 3; x.shadowOffsetY = 3; x.shadowBlur = 5; x.strokeStyle = edgeOf(fill, 0.6); x.lineWidth = 5 + fs * LFAT * 0.6; x.strokeText(r.t, X, Y); x.restore();
+        x.fillStyle = x.strokeStyle = fill; x.lineWidth = 1.6 + fs * LFAT * 0.6; x.strokeText(r.t, X, Y); x.fillText(r.t, X, Y);
       });
       return k;
     };

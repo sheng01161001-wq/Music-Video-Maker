@@ -1,7 +1,7 @@
 // 第二批影片樣式（2026-12-01 看 YouTube 常見的音樂影片樣式做的，圖案全部自己畫）
-import { NB, FPS } from './audio.mjs?v=2.9';
-import { FONT, canvas, blurImg, rgb2hsv, hsv2rgb, darkEdge } from './draw.mjs?v=2.9';
-import { Base, rgba, coverFit, shade, deep, fitText } from './stylebase.mjs?v=2.9';
+import { NB, FPS } from './audio.mjs?v=3.0';
+import { FONT, TFONT, TW, CUSTOM, canvas, blurImg, rgb2hsv, hsv2rgb, darkEdge } from './draw.mjs?v=3.0';
+import { Base, rgba, coverFit, shade, deep, fitText } from './stylebase.mjs?v=3.0';
 
 export const STYLES2 = [
   { id: 'neon', name: '霓虹隧道', on: true },
@@ -17,7 +17,7 @@ export const STYLES2 = [
   { id: 'sign', name: '霓虹招牌', on: true },
   { id: 'stage', name: '演唱會舞台', on: true },
 ];
-const HAND = '"MV Jason",' + FONT;
+const hand = size => CUSTOM ? `${TW} ${size}px ${TFONT}` : `${size}px "MV Jason",${FONT}`;   // 手寫感的樣式：沒選字型就用清松手寫
 const rnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const hueOf = acc => rgb2hsv(...acc.map(c => c / 255))[0];
 const hsv = (h, s, v) => hsv2rgb(((h % 1) + 1) % 1, s, v).map(c => c * 255);
@@ -182,7 +182,7 @@ class Ink extends Base {
     x.strokeStyle = 'rgba(30,28,26,.75)'; x.lineWidth = 3; x.lineCap = 'round'; for (let i = 0; i < 5; i++) { const X = ((t * 0.018 + i * 0.045 + 0.1) % 1.2 - 0.1) * W, Y = H * (p ? 0.14 : 0.14) + i * 18 + Math.sin(t + i) * 8, w = 13 + i % 3 * 4, f = Math.sin(t * 5 + i * 1.3) * 8; x.beginPath(); x.moveTo(X - w, Y - f); x.quadraticCurveTo(X - w * 0.4, Y - 6, X, Y); x.quadraticCurveTo(X + w * 0.4, Y - 6, X + w, Y - f); x.stroke(); }
     // 歌名：中文直排、英文橫排
     const ch = [...this.title.replace(/\s+/g, '')], vert = /[㐀-鿿]/.test(this.title) && ch.length <= 12 && !/[a-z]{2}/i.test(this.title); x.fillStyle = this.cT; x.textAlign = 'center'; x.textBaseline = 'middle';
-    if (vert) { const max = p ? H * 0.34 : H * 0.6, s = Math.min(p ? 92 : 104, max / ch.length / 1.12), X = p ? W * 0.1 : W * 0.27, Y = p ? H * 0.2 : H * 0.13; x.font = `${s}px ${HAND}`; ch.forEach((q, i) => { darkEdge(x, q, X, Y + s * 1.12 * (i + 0.5), s); x.fillText(q, X, Y + s * 1.12 * (i + 0.5)); }); this.seal(x, X, Y + s * 1.12 * ch.length + 24, p ? 30 : 32); }
+    if (vert) { const max = p ? H * 0.34 : H * 0.6, s = Math.min(p ? 92 : 104, max / ch.length / 1.12), X = p ? W * 0.1 : W * 0.27, Y = p ? H * 0.2 : H * 0.13; x.font = hand(s); ch.forEach((q, i) => { darkEdge(x, q, X, Y + s * 1.12 * (i + 0.5), s); x.fillText(q, X, Y + s * 1.12 * (i + 0.5)); }); this.seal(x, X, Y + s * 1.12 * ch.length + 24, p ? 30 : 32); }
     else { const s = fitText(x, this.title, 84, W * (p ? 0.84 : 0.3)); const X = p ? W / 2 : W * 0.22, Y = p ? H * 0.16 : H * 0.36; darkEdge(x, this.title, X, Y, s); x.fillText(this.title, X, Y); this.seal(x, X, Y + s * 0.8, 32, true); }
     const n = 60; x.fillStyle = 'rgba(40,38,34,.5)'; for (let i = 0; i < n; i++) { const h = 2 + v[Math.floor(i * NB / n)] * 40, w = W * 0.9 / n; x.fillRect(W * 0.05 + i * w, H * (p ? 0.925 : 0.972) - h / 2, w * 0.3, h); }
   }
@@ -196,7 +196,7 @@ class Pola extends Base {
   setup() {
     const { W, H, p } = this; this.lyY = p ? H * 0.81 : H * 0.875; const r = rnd(12), aw = this.art.width, ah = this.art.height;
     const mk = (w, sx, sy, q, title) => { const h = w * 1.2, c = this.mk(w + 80, h + 80), x = c.getContext('2d'); x.translate(40, 40); x.save(); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 26; x.shadowOffsetY = 12; x.fillStyle = '#fbf8f1'; x.fillRect(0, 0, w, h); x.restore(); const m = w * 0.065, s = w - m * 2, k = Math.min(aw, ah) * q; x.drawImage(this.art, (aw - k) * sx, (ah - k) * sy, k, k, m, m, s, s); x.strokeStyle = 'rgba(0,0,0,.2)'; x.lineWidth = 2; x.strokeRect(m, m, s, s);
-      if (title) { x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = this.cT === '#ffffff' ? '#3a322b' : this.cT; x.font = `${w * 0.105}px ${HAND}`; const tw = x.measureText(this.title).width, f = Math.min(w * 0.105, w * 0.105 * (w * 0.86) / tw), y0 = m + s + (h - m - s) * (this.artist ? 0.37 : 0.5); x.font = `${f}px ${HAND}`; darkEdge(x, this.title, w / 2, y0, f); x.fillText(this.title, w / 2, y0); if (this.artist) { x.globalAlpha = 0.7; x.font = `${w * 0.052}px ${HAND}`; x.fillText(this.artist, w / 2, m + s + (h - m - s) * 0.76, w * 0.85); } } return c; };
+      if (title) { x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = this.cT === '#ffffff' ? '#3a322b' : this.cT; x.font = hand(w * 0.105); const tw = x.measureText(this.title).width, f = Math.min(w * 0.105, w * 0.105 * (w * 0.86) / tw), y0 = m + s + (h - m - s) * (this.artist ? 0.37 : 0.5); x.font = hand(f); darkEdge(x, this.title, w / 2, y0, f); x.fillText(this.title, w / 2, y0); if (this.artist) { x.globalAlpha = 0.7; x.font = hand(w * 0.052); x.fillText(this.artist, w / 2, m + s + (h - m - s) * 0.76, w * 0.85); } } return c; };
     this.ph = p ? [[mk(430, 0.1, 0.1, 0.62), 0.25, 0.28, -0.17], [mk(430, 0.9, 0.9, 0.62), 0.76, 0.55, 0.15], [mk(640, 0.5, 0.5, 1, true), 0.5, 0.42, -0.03]] : [[mk(390, 0.05, 0.1, 0.6), 0.2, 0.4, -0.16], [mk(390, 0.95, 0.9, 0.6), 0.8, 0.46, 0.14], [mk(560, 0.5, 0.5, 1, true), 0.5, 0.42, 0.03]];
     this.bulb = Array.from({ length: p ? 12 : 20 }, () => r());
   }

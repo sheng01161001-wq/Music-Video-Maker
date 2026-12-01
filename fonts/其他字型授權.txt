@@ -1,0 +1,20 @@
+以下字型皆為 SIL Open Font License 1.1（https://openfontlicense.org），網頁用檔案是刪減字數後的版本，內部名稱已改，原作者保留原字型名稱：
+辰宇落雁體 https://github.com/Chenyu-otf/chenyuluoyan_thin
+清松手寫體 1、3～7 https://github.com/jasonhandwriting/JasonHandwriting
+內海字體 https://github.com/max32002/naikaifont
+CEF Fonts CJK https://github.com/Partyb0ssishere/cef-fonts-cjk
+苦累蛙圓體 https://github.com/max32002/kurewa-gothic
+悠哉字體 https://github.com/lxgw/yozai-font
+何某手寫體 https://github.com/max32002/nanifont
+大波浪圓體 https://github.com/max32002/pop-gothic
+道源符體 https://github.com/Losketch/daoist-sigi-source
+瀞ノグリッチ黒体／明朝 https://github.com/amazusa/ToronoGlitch
+宇文天穹 https://github.com/MoonlitOwen/ThenKhung
+饅頭黑體 https://github.com/mant0u0/MantouSans
+隨峰體 Plus https://cjkfonts.io/blog/ThePeakFontPlus
+Tanugo https://tanukifont.com/tanugo/
+Yusei Magic https://github.com/tanukifont/YuseiMagic
+Chalk JP https://font.cutegirl.jp/chalk-font-free.html
+Chalk-S JP https://font.cutegirl.jp/chalk-s.html
+
+851 手書き雑フォント、851 マカポップ：作者 8:51:22 pm，允許改造與再配布 https://pm85122.onamae.jp/851fontTerm.html

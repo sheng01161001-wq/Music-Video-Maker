@@ -1,8 +1,8 @@
 // 影片樣式。on：有沒有放進選單（先給使用者看預覽，挑了才打開）
-import { NB } from './audio.mjs?v=2.9';
-import { Scene, FONT, canvas, makeBg, drawLogo, accentOf, blurImg, edgeOf, darkEdge } from './draw.mjs?v=2.9';
-import { Base, rgba, coverFit, shade, deep, fitText } from './stylebase.mjs?v=2.9';
-import { STYLES2, CLS2, back2 } from './styles2.mjs?v=2.9';
+import { NB } from './audio.mjs?v=3.0';
+import { Scene, FONT, LFAT, lf, tf, canvas, makeBg, drawLogo, accentOf, blurImg, edgeOf, darkEdge } from './draw.mjs?v=3.0';
+import { Base, rgba, coverFit, shade, deep, fitText } from './stylebase.mjs?v=3.0';
+import { STYLES2, CLS2, back2 } from './styles2.mjs?v=3.0';
 
 export const STYLES = [
   { id: 'ring', name: '頻譜圈（原本的）', on: true },
@@ -77,8 +77,8 @@ class Scroll extends Base {
     this.imgs = new Map(); this.cs2 = this.colors?.ls || this.cU; this.st = this.cues.map(c => c.s);
   }
   lineImg(i, sung) {
-    const key = i * 2 + (sung ? 1 : 0); let g = this.imgs.get(key); if (g) return g; const c = this.cues[i], m = canvas(4, 4).getContext('2d'); let fs = fitText(m, c.text, this.fs, this.lw2);
-    const w = m.measureText(c.text).width + 16, k = canvas(w, fs * 1.7), x = k.getContext('2d'); x.font = `${fs}px ${FONT}`; x.textBaseline = 'middle'; x.fillStyle = x.strokeStyle = sung ? this.cs2 : this.cU; darkEdge(x, c.text, 8, k.height / 2, fs); x.lineWidth = 1.6; x.strokeText(c.text, 8, k.height / 2); x.fillText(c.text, 8, k.height / 2);
+    const key = i * 2 + (sung ? 1 : 0); let g = this.imgs.get(key); if (g) return g; const c = this.cues[i], m = canvas(4, 4).getContext('2d'); let fs = fitText(m, c.text, this.fs, this.lw2, true);
+    const w = m.measureText(c.text).width + 16, k = canvas(w, fs * 1.7), x = k.getContext('2d'); x.font = lf(fs); x.textBaseline = 'middle'; x.fillStyle = x.strokeStyle = sung ? this.cs2 : this.cU; darkEdge(x, c.text, 8, k.height / 2, fs); x.lineWidth = 1.6 + fs * LFAT * 0.6; x.strokeText(c.text, 8, k.height / 2); x.fillText(c.text, 8, k.height / 2);
     g = { k, w, h: k.height }; if (this.imgs.size > 30) this.imgs.delete(this.imgs.keys().next().value); this.imgs.set(key, g); return g;
   }
   scene(x, t) {
@@ -126,12 +126,12 @@ class Type extends Base {
     const c = this.cues[i], text = c.text.trim(), words = text.split(/\s+/); let lines = words.length > 1 && words.length <= 4 ? words : [text];
     const per = p ? 6 : 11; lines = lines.flatMap(l => { const a = [...l]; if (a.length <= per + 2 || /[a-z]/i.test(l)) return [l]; const n = Math.ceil(a.length / per), q = Math.ceil(a.length / n); return Array.from({ length: n }, (_, z) => a.slice(z * q, z * q + q).join('')); });
     const max = Math.max(...lines.map(l => [...l].length), 1), size = Math.min(W * 0.88 / (max * 1.06), H * 0.62 / (lines.length * 1.2), p ? 190 : 220), tot = lines.reduce((a, l) => a + [...l].length, 0); let done = this.ratio(i, t) * tot, idx = 0;
-    x.font = `${size}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    x.font = lf(size); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
     lines.forEach((l, n) => {
       const a = [...l], ws = a.map(q => x.measureText(q).width), tw = ws.reduce((u, v) => u + v, 0); let X = (W - tw) / 2, Y = H / 2 + (n - (lines.length - 1) / 2) * size * 1.2;
       a.forEach((q, z) => { const age = (done - idx) * 0.9, on = age > 0, pop = on ? 1 + 0.32 * Math.exp(-age * 2.4) : 0.94; x.save(); x.translate(X + ws[z] / 2, Y); x.scale(pop, pop); x.strokeStyle = edgeOf(on ? (this.colors?.ls || this.cU) : this.cU, 0.75); x.lineWidth = size * 0.09; x.strokeText(q, 0, 0); x.globalAlpha = on ? 1 : 0.3; x.fillStyle = x.strokeStyle = on ? (this.colors?.ls || this.cU) : this.cU; x.lineWidth = size * 0.03; x.strokeText(q, 0, 0); x.fillText(q, 0, 0); x.restore(); X += ws[z]; idx++; });
     });
-    if (c.en) { x.fillStyle = 'rgba(255,255,255,.85)'; fitText(x, c.en, 40, W * 0.86); x.fillText(c.en, W / 2, H * 0.9); }
+    if (c.en) { x.fillStyle = 'rgba(255,255,255,.85)'; fitText(x, c.en, 40, W * 0.86, true); x.fillText(c.en, W / 2, H * 0.9); }
   }
 }
 class Film extends Base {
@@ -153,7 +153,7 @@ class Vhs extends Base {
     const y = ((t * 0.13) % 1.2 - 0.1) * H; x.fillStyle = 'rgba(255,255,255,.07)'; x.fillRect(0, y, W, H * 0.06); for (let i = 0; i < 14; i++) { x.fillStyle = `rgba(255,255,255,${0.12 * Math.abs(Math.sin(i * 7 + t * 40))})`; x.fillRect(0, y + i * 5, W, 1.5); }
     const m = p ? 60 : 80, mm = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`, f = p ? 46 : 44; x.textBaseline = 'top'; x.font = `bold ${f}px Consolas,monospace`; x.fillStyle = '#fff'; x.textAlign = 'left'; x.fillText('PLAY ▶', m, p ? 170 : m); x.fillText('SP ' + mm, m, (p ? 170 : m) + f * 1.3);
     if (Math.floor(t * 1.4) % 2 === 0) { x.fillStyle = '#ff3b3b'; x.beginPath(); x.arc(m + 14, H - (p ? 250 : 120), 14, 0, 7); x.fill(); } x.fillStyle = '#fff'; x.fillText('REC', m + 44, H - (p ? 272 : 142));
-    const s = fitText(x, this.title, p ? 110 : 110, W * 0.8); x.textAlign = 'center'; x.textBaseline = 'middle'; const ty = p ? H * 0.42 : H * 0.44; x.globalCompositeOperation = 'lighter'; x.fillStyle = '#ff2a6d'; x.fillText(this.title, W / 2 - 5 - j * 0.4, ty); x.fillStyle = '#05d9e8'; x.fillText(this.title, W / 2 + 5 + j * 0.4, ty); x.globalCompositeOperation = 'source-over'; x.fillStyle = this.cT; x.globalAlpha = 0.9; x.fillText(this.title, W / 2, ty); x.globalAlpha = 1; if (this.artist) { x.font = `${s * 0.45}px ${FONT}`; x.fillText(this.artist, W / 2, ty + s); }
+    const s = fitText(x, this.title, p ? 110 : 110, W * 0.8); x.textAlign = 'center'; x.textBaseline = 'middle'; const ty = p ? H * 0.42 : H * 0.44; x.globalCompositeOperation = 'lighter'; x.fillStyle = '#ff2a6d'; x.fillText(this.title, W / 2 - 5 - j * 0.4, ty); x.fillStyle = '#05d9e8'; x.fillText(this.title, W / 2 + 5 + j * 0.4, ty); x.globalCompositeOperation = 'source-over'; x.fillStyle = this.cT; x.globalAlpha = 0.9; x.fillText(this.title, W / 2, ty); x.globalAlpha = 1; if (this.artist) { x.font = tf(s * 0.45); x.fillText(this.artist, W / 2, ty + s); }
   }
   over(x) { x.drawImage(this.lines2, 0, 0); }
 }

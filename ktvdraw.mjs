@@ -1,32 +1,12 @@
 // KTV 畫面（標準台灣 KTV 樣式）：滿版背景、最下面兩行圓體大字（上行靠左、下行靠右）、
 // 白字粗黑邊 → 唱過變深藍字白邊、開口前三個藍點倒數、片頭紅色歌名＋演唱／作詞／作曲
-import { canvas, drawLogo, accentOf, edgeOf } from './draw.mjs?v=2.9';
-import { units, unitAt } from './ktvtime.mjs?v=2.9';
+import { canvas, drawLogo, accentOf, edgeOf } from './draw.mjs?v=3.0';
+import { units, unitAt } from './ktvtime.mjs?v=3.0';
+import { fontOf, css, loadKtvFonts } from './fonts.mjs?v=3.0';
 
-// KTV 字型（都是 SIL OFL 授權，可公開使用）。fat：字太細的，多描一圈讓它變粗
-export const KTV_FONTS = [
-  { id: 'round', name: '圓體（標準 KTV）', file: 'ChironGoRoundTC-KTV', w: 800, fat: 0 },
-  { id: 'black', name: '黑體（粗）', file: 'NotoSansTC-KTV', w: 900, fat: 0 },
-  { id: 'song', name: '明體（粗）', file: 'NotoSerifTC-KTV', w: 900, fat: 0.012 },
-  { id: 'kai', name: '楷體', file: 'LXGWWenKaiTC-KTV', w: 700, fat: 0.03 },
-  { id: 'fen', name: '粉圓體（可愛）', file: 'Huninn-KTV', w: 400, fat: 0.045 },
-  { id: 'yan', name: '芫荽體（硬筆字）', file: 'Iansui-KTV', w: 400, fat: 0.045 },
-  { id: 'marker', name: '麥克筆體', file: 'LXGWMarkerGothic-KTV', w: 400, fat: 0.03 },
-  { id: 'narrow', name: '窄體（復古招牌）', file: 'WDXLLubrifontTC-KTV', w: 400, fat: 0.008 },
-  { id: 'hand', name: '手寫字（歌詞影片那種）', file: null, w: 400, fat: 0.045 },
-];
 /** 文字顏色預設：kt 歌名、kc 演唱作詞作曲、ku 還沒唱、ks 唱過；lt lu ls 是歌詞影片的 */
 export const DEF_COLORS = { kt: '#e3241b', kc: '#f7f7f2', ku: '#f7f7f2', ks: '#1b22e6', kAuto: false, lt: '#ffffff', lu: '#ffffff', ls: '#ffe080', lAuto: true };
-const fontOf = id => KTV_FONTS.find(f => f.id === id) || KTV_FONTS[0];
-const css = (f, size) => f.file ? `${f.w} ${size}px "KTV ${f.id}","Microsoft JhengHei",sans-serif` : `${size}px "MV Zen","MV Jason","Microsoft JhengHei",sans-serif`;
-const loaded = new Map();
-/** 只載入用到的字型（一套約 1～3 MB） */
-export function loadKtvFonts(base, ids) {
-  return Promise.all([...new Set(ids.map(i => fontOf(i)))].filter(f => f.file).map(f => {
-    if (!loaded.has(f.id)) loaded.set(f.id, (async () => { const ff = new FontFace('KTV ' + f.id, `url(${new URL(`fonts/${f.file}.woff2`, base)})`, { weight: String(f.w) }); await ff.load(); (self.fonts || document.fonts).add(ff); })().catch(() => { loaded.delete(f.id); throw new Error(`字型「${f.name}」下載失敗，請確認網路再試一次`); }));
-    return loaded.get(f.id);
-  }));
-}
+export { loadKtvFonts };
 
 export function makeKtvBg(W, H, { cover, logo, suffix }) {
   const c = canvas(4, 4); c.getContext('2d');

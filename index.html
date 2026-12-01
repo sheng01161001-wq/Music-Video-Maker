@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SONOVIA 聲音與視界</title>
-<link rel="icon" href="icon-192.png?v=2.9">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2.9">
+<link rel="icon" href="icon-192.png?v=3.0">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.0">
 <meta name="apple-mobile-web-app-title" content="SONOVIA">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="style.css?v=2.9">
+<link rel="stylesheet" href="style.css?v=3.0">
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
-<header><h1><img src="logo.webp?v=2.9" alt="SONOVIA 聲音與視界" width="1000" height="593"></h1><div class="tool"><span id="ver"></span><label id="devBox">裝置 <select id="device"><option value="auto">自動</option><option value="pc">電腦</option><option value="phone">手機</option></select> <b id="devNow"></b></label><button id="btnHelp" class="ghost">使用說明</button></div></header>
+<header><h1><img src="logo.webp?v=3.0" alt="SONOVIA 聲音與視界" width="1000" height="593"></h1><div class="tool"><span id="ver"></span><label id="devBox">裝置 <select id="device"><option value="auto">自動</option><option value="pc">電腦</option><option value="phone">手機</option></select> <b id="devNow"></b></label><button id="btnHelp" class="ghost">使用說明</button></div></header>
 <main>
 <section id="warn" class="card bad" hidden></section>
 
@@ -25,6 +25,7 @@
     <span>音檔用 MP3、WAV、M4A、FLAC 或影片 MP4、MOV 都可以（影片只取聲音）。可以一起丟：音檔＋封面照片＋歌詞（.txt）＋字幕（.srt，有就不用聽歌）</span>
   </label>
   <div id="got"></div>
+  <p class="hint" id="vidTip" hidden>📱 手機選影片：手機會先把影片整個準備好才交給網頁（長影片要等一下，這段網頁管不到）。只要聲音，直接選音檔最快；iPhone 從「檔案」App 選會比從相簿選快。交過來之後，網頁只會拆出聲音、不會整個讀進來。</p>
   <div class="grid">
     <label>歌名<input id="title" placeholder="會自動抓檔名"></label>
     <label>歌手<input id="artist" placeholder="會記住，下次不用再打"></label>
@@ -32,7 +33,7 @@
     <label>LOGO 後面的字<input id="suffix" placeholder="例如 Music，可留空"></label>
   </div>
   <div class="two">
-    <label>歌詞（貼上 Suno 歌詞，字幕才會準；沒有就空著讓程式自己聽）<textarea id="lyrics" rows="9" spellcheck="false"></textarea></label>
+    <label>歌詞（貼上歌詞，字幕才會準；沒有就空著讓程式自己聽）<textarea id="lyrics" rows="9" spellcheck="false"></textarea></label>
     <label>英文翻譯（可不填，一行一句「中文 | English」）<textarea id="english" rows="9" spellcheck="false" placeholder="填了 Gemini 金鑰會自動翻"></textarea></label>
   </div>
 </section>
@@ -46,19 +47,23 @@
       <label>剪輯片段<input type="checkbox" id="oCH" checked></label>
       <label>剪哪一段<select id="clipMode"><option value="auto">自動抓副歌</option><option value="manual">我自己選</option></select></label>
       <label id="styleBox" hidden>影片樣式<select id="style"></select></label>
+      <label>歌名字體<button type="button" class="ghost fbtn" data-font="vTF"></button><select id="vTF" hidden></select></label>
+      <label>歌詞字體<button type="button" class="ghost fbtn" data-font="vLF"></button><select id="vLF" hidden></select></label>
+      <label>影片畫質<select id="vq"><option value="1080">1080p 最清楚</option><option value="720">720p 較快</option></select></label>
     </div>
     <div class="group"><h3>KTV</h3>
       <label>KTV 伴奏（去主唱、留和聲＋歌詞檔）<input type="checkbox" id="oKTV" checked></label>
       <label>KTV 影片（橫式、配伴奏、逐字變色）<input type="checkbox" id="oKTVV" checked></label>
-      <label>歌名字體<select id="ktvTF" title="歌名、演唱、作詞、作曲"></select></label>
-      <label>歌詞字體<select id="ktvLF"></select></label>
+      <label>歌名字體<button type="button" class="ghost fbtn" data-font="ktvTF"></button><select id="ktvTF" hidden></select></label>
+      <label>歌詞字體<button type="button" class="ghost fbtn" data-font="ktvLF"></button><select id="ktvLF" hidden></select></label>
       <label>作詞<input id="lyricist" class="sm" placeholder="KTV 片頭用"></label>
       <label>作曲<input id="composer" class="sm" placeholder="KTV 片頭用"></label>
       <label>去人聲<select id="ktvMode"><option value="auto">自動</option><option value="high">高品質（要獨立顯示卡）</option><option value="lite">快速（手機、一般電腦）</option></select></label>
     </div>
-    <div class="group"><h3>聲音與字幕</h3>
+    <div class="group"><h3>聲音、字幕、文案</h3>
       <label>音量拉到一般流行歌的響度<input type="checkbox" id="oLoud" checked></label>
       <label>純音樂，不要字幕<input type="checkbox" id="oNoSub"></label>
+      <label>寫文案與標籤（YouTube、抖音）<input type="checkbox" id="oCopy" checked></label>
       <label>唱什麼語言<select id="lang"><option value="zh">中文</option><option value="en">英文</option><option value="ja">日文</option><option value="ko">韓文</option></select></label>
     </div>
   </div>
@@ -72,7 +77,6 @@
     <div class="cols"><b>歌詞影片</b><label>歌名 <input type="color" id="c_lt"></label><label>歌詞（還沒唱） <input type="color" id="c_lu"></label><label>歌詞（唱過） <input type="color" id="c_ls"></label><label><input type="checkbox" id="c_lAuto"> 唱過的跟封面配色</label></div>
     <div class="row"><button type="button" id="btnColReset" class="ghost">全部恢復預設</button><span class="hint">字的外框會自動配黑或白。字幕做好後在預覽馬上看得到。</span></div>
   </details>
-  <details><summary>看 KTV 字體的樣子</summary><img id="fontPv" src="fonts/preview.png?v=2.9" alt="KTV 字體預覽" loading="lazy"><p class="hint">「歌名字體」包含演唱、作詞、作曲。字幕做好後按「看 KTV」，換字體會馬上看到。</p></details>
   <details><summary>自動翻英文、寫文案（要 Gemini 免費金鑰，不填也能做影片）</summary>
     <p class="hint">到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> 按「Create API key」，把那串字貼在這裡。金鑰只存在你這台電腦的瀏覽器；用的時候只會把歌名和歌詞傳給 Google。</p>
     <label>Gemini 金鑰<input id="gkey" type="password" autocomplete="off"></label>
@@ -138,22 +142,31 @@
 </section>
 </main>
 
-<div id="live" hidden role="status" aria-live="off"><i class="dot"></i><div class="lv"><b id="liveMsg"></b><span id="liveSub"></span><div class="bar"><i id="liveBar"></i></div></div><button id="liveStop">停止</button><button id="liveX" hidden aria-label="關閉">✕</button></div>
+<div id="live" hidden role="status" aria-live="off"><i class="dot"></i><div class="lv"><b id="liveMsg"></b><span id="liveSub"></span><div class="bar"><i id="liveBar"></i></div></div><button id="liveStop">停止</button><button id="liveGo" hidden>▶ 接著做</button><button id="liveX" hidden aria-label="關閉">✕</button></div>
 
 <dialog id="help">
   <h2>使用說明</h2>
   <ol>
-    <li>用電腦的 <b>Chrome 或 Edge</b> 打開。手機也可以，但比較慢、品質差一點；做的時候螢幕要開著，不要切到別的 App；畫面最下面會顯示「🟢 正在跑」，秒數有在動就是沒當機。</li>
+    <li>用電腦的 <b>Chrome 或 Edge</b> 打開。手機也可以，但比較慢、品質差一點；做的時候螢幕要開著，不要切到別的 App；萬一網頁被手機關掉，重新打開按「接著做」就會從做完的地方繼續；畫面最下面會顯示「🟢 正在跑」，秒數有在動就是沒當機。</li>
     <li>把<b>音檔</b>拖進來；有封面照片和歌詞就一起拖（歌詞也可以直接貼上）。</li>
     <li>按「開始，做到好」。第一次要下載語音辨識檔（電腦約 560 MB、手機約 300 MB），勾 KTV 再多下載去人聲模型（高品質 460 MB、快速 53 MB），之後都不用再下載。</li>
     <li>做好後在最下面下載影片、字幕和文案；「文案與標籤」那一區可以改、可以直接複製。</li>
     <li>字幕有紅底的地方請聽一下，改好再按「產生影片」重做；整首都不準就按「🔁 重新聽一次」。</li>
   </ol>
   <p>音檔、照片都在你自己電腦處理，不會上傳。做的時候請不要關掉這個網頁。KTV 伴奏會做出伴奏、單獨的主唱（練唱用）兩個 MP3 和 .lrc 歌詞檔，有獨立顯示卡用高品質，手機和一般電腦用快速；伴奏會留和聲，副歌可能殘留一點主唱。KTV 影片是標準 KTV 樣式：最下面兩行大字，照主唱的聲音逐字變色，前奏和間奏後有三個圓點倒數，片頭有歌名、演唱、作詞、作曲（沒填就不顯示）。沒有獨立顯示卡的電腦聽歌會比較慢，可以改丟 CapCut 匯出的 .srt 字幕檔。</p>
-  <p class="hint">字型：Zen Kurenaido、清松手寫體2、Kaushan Script、Chiron GoRound TC、Noto Sans TC、Noto Serif TC、LXGW WenKai TC、LXGW Marker Gothic、Huninn、Iansui、WDXL Lubrifont TC（皆為 SIL OFL 授權）。語音辨識：Whisper（transformers.js）。去人聲：Mel-Band RoFormer Karaoke（aufr33／viperx）、ONNX Runtime Web。MP3：lamejs（LGPL）。影片封裝：Mediabunny。</p>
+  <p class="hint">字型：Zen Kurenaido、清松手寫體2、Kaushan Script、Chiron GoRound TC、Noto Sans TC、Noto Serif TC、LXGW WenKai TC、LXGW Marker Gothic、Huninn、Iansui、WDXL Lubrifont TC、辰宇落雁體、清松手寫體、內海字體、CEF Fonts CJK、苦累蛙圓體、悠哉字體、隨峰體、何某手寫體、大波浪圓體、道源符體、瀞ノグリッチ黒体／明朝、宇文天穹、饅頭黑體、Tanugo、Yusei Magic、Chalk JP、Chalk-S JP（皆為 SIL OFL 授權，網頁用的是刪減字數版），851 手書き雑フォント、851 マカポップ（8:51:22 pm，允許改造與再配布）。語音辨識：Whisper（transformers.js）。去人聲：Mel-Band RoFormer Karaoke（aufr33／viperx）、ONNX Runtime Web。MP3：lamejs（LGPL）。影片封裝：Mediabunny。</p>
   <form method="dialog"><button class="main">知道了</button></form>
 </dialog>
+<dialog id="fdlg">
+  <div class="fhead"><div class="row"><h2>🔤 選字體</h2><button type="button" id="fAdd">＋ 加自己的字型檔</button><button type="button" id="fClose" class="main">好了</button></div>
+  <div class="row" id="fTabs"></div>
+  <div class="fbig"><div id="fBig"></div><p><b id="fName"></b> <span class="hint" id="fState"></span></p></div>
+  <div class="row" id="fGrp"></div></div>
+  <div id="fList"></div>
+  <p class="hint">付費字型或要登入才能下載的字型，因為授權不能放在公開網頁上；你電腦裡有合法的檔案，就按「＋ 加自己的字型檔」，只會存在這台裝置。</p>
+  <input id="fFile" type="file" accept=".ttf,.otf,.woff,.woff2" multiple hidden>
+</dialog>
 <input id="logoFile" type="file" accept="image/*" hidden>
-<script type="module" src="app.mjs?v=2.9"></script>
+<script type="module" src="app.mjs?v=3.0"></script>
 </body>
 </html>
