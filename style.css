@@ -23,3 +23,4 @@ button{font:inherit;color:var(--tx);background:#333b5a;border:0;border-radius:10
 dialog{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:16px;max-width:640px;padding:22px}dialog::backdrop{background:#0009}
 #devBox{font-size:13px}#devBox select{padding:2px 6px}h3{margin:12px 0 6px;font-size:16px}.clip{background:#141826;border-radius:12px;padding:10px;margin:8px 0}.clip .row{margin:4px 0;gap:6px}.clip input{width:88px!important;padding:4px 6px!important}.clip input.nm{width:130px!important}.clip select{max-width:100%;padding:4px 6px}.clip button{padding:4px 10px}.clip .bad{color:var(--bad)}
 .checks input.sm{width:130px!important;padding:4px 8px!important}
+#fontPv{max-width:100%;border-radius:10px;display:block;margin:8px 0}

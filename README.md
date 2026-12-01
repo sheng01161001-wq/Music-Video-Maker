@@ -18,4 +18,4 @@
 - 字幕會自動記住，關掉網頁再丟同一首歌會沿用。
 
 ## 授權
-字型 Zen Kurenaido、清松手寫體2（JasonHandwriting2）、Kaushan Script、Chiron GoRound TC 為 SIL OFL 1.1；Mediabunny 為 MPL-2.0；語音辨識使用 transformers.js 與 Whisper；拼音表由 pinyin-pro（MIT）產生；去人聲模型 Mel-Band RoFormer Karaoke（aufr33／viperx，MIT 標示的網頁版）、ONNX Runtime Web（MIT）；快速版 UVR MDX-Net Karaoke 2；MP3 使用 lamejs（LGPL-3.0）；簡繁詞庫來自 OpenCC（Apache-2.0）。
+字型 Zen Kurenaido、清松手寫體2（JasonHandwriting2）、Kaushan Script、Chiron GoRound TC、Noto Sans TC、Noto Serif TC、LXGW WenKai TC、LXGW Marker Gothic、Huninn、Iansui、WDXL Lubrifont TC 為 SIL OFL 1.1；Mediabunny 為 MPL-2.0；語音辨識使用 transformers.js 與 Whisper；拼音表由 pinyin-pro（MIT）產生；去人聲模型 Mel-Band RoFormer Karaoke（aufr33／viperx，MIT 標示的網頁版）、ONNX Runtime Web（MIT）；快速版 UVR MDX-Net Karaoke 2；MP3 使用 lamejs（LGPL-3.0）；簡繁詞庫來自 OpenCC（Apache-2.0）。

@@ -1,14 +1,30 @@
 // KTV 畫面（標準台灣 KTV 樣式）：滿版背景、最下面兩行圓體大字（上行靠左、下行靠右）、
 // 白字粗黑邊 → 唱過變深藍字白邊、開口前三個藍點倒數、片頭紅色歌名＋演唱／作詞／作曲
-import { canvas, drawLogo, accentOf } from './draw.mjs?v=1.9';
-import { units, unitAt } from './ktvtime.mjs?v=1.9';
+import { canvas, drawLogo, accentOf } from './draw.mjs?v=2.0';
+import { units, unitAt } from './ktvtime.mjs?v=2.0';
 
-const KF = '"MV Ktv","Microsoft JhengHei",sans-serif';
+// KTV 字型（都是 SIL OFL 授權，可公開使用）。fat：字太細的，多描一圈讓它變粗
+export const KTV_FONTS = [
+  { id: 'round', name: '圓體（標準 KTV）', file: 'ChironGoRoundTC-KTV', w: 800, fat: 0 },
+  { id: 'black', name: '黑體（粗）', file: 'NotoSansTC-KTV', w: 900, fat: 0 },
+  { id: 'song', name: '明體（粗）', file: 'NotoSerifTC-KTV', w: 900, fat: 0.012 },
+  { id: 'kai', name: '楷體', file: 'LXGWWenKaiTC-KTV', w: 700, fat: 0.03 },
+  { id: 'fen', name: '粉圓體（可愛）', file: 'Huninn-KTV', w: 400, fat: 0.045 },
+  { id: 'yan', name: '芫荽體（硬筆字）', file: 'Iansui-KTV', w: 400, fat: 0.045 },
+  { id: 'marker', name: '麥克筆體', file: 'LXGWMarkerGothic-KTV', w: 400, fat: 0.03 },
+  { id: 'narrow', name: '窄體（復古招牌）', file: 'WDXLLubrifontTC-KTV', w: 400, fat: 0.008 },
+  { id: 'hand', name: '手寫字（歌詞影片那種）', file: null, w: 400, fat: 0.045 },
+];
 export const KTV_COLORS = { blue: ['#1b22e6', '#ffffff'], pink: ['#e6148c', '#ffffff'], cover: null };
-let fontReady;
-export function loadKtvFont(base) {
-  return fontReady ||= (async () => { const f = new FontFace('MV Ktv', `url(${new URL('fonts/ChironGoRoundTC-KTV.woff2', base)})`, { weight: '800' }); await f.load(); (self.fonts || document.fonts).add(f); })()
-    .catch(() => { fontReady = null; throw new Error('KTV 字型下載失敗，請確認網路再試一次'); });
+const fontOf = id => KTV_FONTS.find(f => f.id === id) || KTV_FONTS[0];
+const css = (f, size) => f.file ? `${f.w} ${size}px "KTV ${f.id}","Microsoft JhengHei",sans-serif` : `${size}px "MV Zen","MV Jason","Microsoft JhengHei",sans-serif`;
+const loaded = new Map();
+/** 只載入用到的字型（一套約 1～3 MB） */
+export function loadKtvFonts(base, ids) {
+  return Promise.all([...new Set(ids.map(i => fontOf(i)))].filter(f => f.file).map(f => {
+    if (!loaded.has(f.id)) loaded.set(f.id, (async () => { const ff = new FontFace('KTV ' + f.id, `url(${new URL(`fonts/${f.file}.woff2`, base)})`, { weight: String(f.w) }); await ff.load(); (self.fonts || document.fonts).add(ff); })().catch(() => { loaded.delete(f.id); throw new Error(`字型「${f.name}」下載失敗，請確認網路再試一次`); }));
+    return loaded.get(f.id);
+  }));
 }
 
 export function makeKtvBg(W, H, { cover, logo, suffix }) {
@@ -33,9 +49,9 @@ function splitCue(c) {
 }
 
 export class KtvScene {
-  /** o: {W,H,art,top,accent,cues,total,title,artist,lyricist,composer,color} */
+  /** o: {W,H,art,top,accent,cues,total,title,artist,lyricist,composer,color,titleFont,lyricFont} */
   constructor(o) {
-    Object.assign(this, o); this.cache = new Map();
+    Object.assign(this, o); this.cache = new Map(); this.tf = fontOf(o.titleFont); this.lf = fontOf(o.lyricFont);
     this.q = o.cues.filter(c => c.text && c.ct?.length).sort((a, b) => a.s - b.s).flatMap(splitCue);
     this.sung = KTV_COLORS[o.color] || [`rgb(${o.accent})`, '#15151d'];
     // 排版：一段（中間空超過 6 秒算新的一段）從上面那行開始，兩行輪流
@@ -57,12 +73,13 @@ export class KtvScene {
   img(r) {
     let g = this.cache.get(r.i); if (g) return g;
     const { W, H } = this, text = this.q[r.i].text, m = canvas(4, 4).getContext('2d'); let fs = H * 0.1;
-    const setF = (x, f) => { x.font = `800 ${f}px ${KF}`; x.letterSpacing = `${(f * 0.05).toFixed(1)}px`; };
+    const setF = (x, f) => { x.font = css(this.lf, f); x.letterSpacing = `${(f * 0.05).toFixed(1)}px`; };
     setF(m, fs); let w = m.measureText(text).width; const max = W * 0.88; if (w > max) { fs *= max / w; setF(m, fs); w = m.measureText(text).width; }
     const pad = Math.ceil(fs * 0.2), hh = Math.ceil(fs * 1.34 + pad * 2);
     const paint = (fill, edge, lw) => {
       const k = canvas(w + pad * 2, hh), x = k.getContext('2d'); setF(x, fs); x.textBaseline = 'middle'; x.lineJoin = 'round';
       x.save(); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = fs * 0.04; x.shadowOffsetX = x.shadowOffsetY = fs * 0.025; x.strokeStyle = edge; x.lineWidth = lw; x.strokeText(text, pad, hh / 2); x.restore();
+      if (this.lf.fat) { x.strokeStyle = fill; x.lineWidth = fs * this.lf.fat; x.strokeText(text, pad, hh / 2); }
       x.fillStyle = fill; x.fillText(text, pad, hh / 2); return k;
     };
     const px = units(text).map(u => [m.measureText(text.slice(0, u.at)).width, m.measureText(text.slice(0, u.at + u.len)).width]);   // 每個字的左右邊界
@@ -83,12 +100,12 @@ export class KtvScene {
     const a = Math.max(0, Math.min(1, (t - 0.4) / 0.6, (end - t) / 0.6)); if (a <= 0) return;
     x.globalAlpha = a; const rows = [['演唱', this.artist], ['作詞', this.lyricist], ['作曲', this.composer]].filter(r => r[1]);
     this.word(x, this.title, W / 2, H * (rows.length ? 0.4 : 0.48), H * 0.15, '#e3241b', '#fff', 'center', W * 0.86);
-    const f = H * 0.082; x.font = `800 ${f}px ${KF}`; x.letterSpacing = '0px'; const ww = Math.max(0, ...rows.map(r => x.measureText(`${r[0]}：${r[1]}`).width)), L = Math.max(W * 0.06, (W - ww) / 2);
+    const f = H * 0.082; x.font = css(this.tf, f); x.letterSpacing = '0px'; const ww = Math.max(0, ...rows.map(r => x.measureText(`${r[0]}：${r[1]}`).width)), L = Math.max(W * 0.06, (W - ww) / 2);
     rows.forEach((r, i) => this.word(x, `${r[0]}：${r[1]}`, L, H * (0.915 - (rows.length - 1 - i) * 0.105), f, '#f7f7f2', '#000', 'left', W * 0.88)); x.globalAlpha = 1;
   }
   word(x, s, X, Y, f, fill, edge, al, max) {
-    x.textAlign = al; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.letterSpacing = '0px'; x.font = `800 ${f}px ${KF}`; const w = x.measureText(s).width; if (w > max) { f *= max / w; x.font = `800 ${f}px ${KF}`; }
-    x.strokeStyle = edge; x.lineWidth = f * 0.17; x.strokeText(s, X, Y); x.fillStyle = fill; x.fillText(s, X, Y);
+    x.textAlign = al; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.letterSpacing = '0px'; x.font = css(this.tf, f); const w = x.measureText(s).width; if (w > max) { f *= max / w; x.font = css(this.tf, f); }
+    x.strokeStyle = edge; x.lineWidth = f * 0.17; x.strokeText(s, X, Y); if (this.tf.fat) { x.strokeStyle = fill; x.lineWidth = f * this.tf.fat; x.strokeText(s, X, Y); } x.fillStyle = fill; x.fillText(s, X, Y);
   }
   draw(x, t, fade = 1) {
     const { W, H } = this; this.back(x, t);

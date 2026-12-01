@@ -1,13 +1,13 @@
 // 出片（背景工作）：一格一格畫 → 壓成 MP4
-import { loadFonts } from './draw.mjs?v=1.9';
-import { makeScene } from './styles.mjs?v=1.9';
-import { KtvScene, loadKtvFont } from './ktvdraw.mjs?v=1.9';
-import { SR, FPS } from './audio.mjs?v=1.9';
-import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=1.9';
+import { loadFonts } from './draw.mjs?v=2.0';
+import { makeScene } from './styles.mjs?v=2.0';
+import { KtvScene, loadKtvFonts } from './ktvdraw.mjs?v=2.0';
+import { SR, FPS } from './audio.mjs?v=2.0';
+import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=2.0';
 
 self.onmessage = async ({ data: o }) => {
   try {
-    await loadFonts(self.location.href); if (o.ktv) await loadKtvFont(self.location.href);
+    await loadFonts(self.location.href); if (o.ktv) await loadKtvFonts(self.location.href, [o.titleFont, o.lyricFont]);
     const { W, H, L, R, start, dur, fade } = o;
     const sc = o.ktv ? new KtvScene(o) : makeScene(o), cv = new OffscreenCanvas(W, H), x = cv.getContext('2d', { alpha: false });
     if (!(await canEncodeVideo('avc', { width: W, height: H, bitrate: 5e6 }))) throw new Error('這個瀏覽器不能壓 H.264 影片，請改用電腦版 Chrome 或 Edge');
