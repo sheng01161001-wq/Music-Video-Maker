@@ -1,15 +1,15 @@
 // SONOVIA 聲音與視界（音樂影片產生器）：主流程
-import * as AU from './audio.mjs?v=3.1';
-import * as AL from './align.mjs?v=3.1';
-import { autoCover, loadFonts, setFonts } from './draw.mjs?v=3.1';
-import { fillCt, retime } from './ktvtime.mjs?v=3.1';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=3.1';
-import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=3.1';
-import { fontUI } from './fontui.mjs?v=3.1';
-import { startBg } from './bg.mjs?v=3.1';
-import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=3.1';
+import * as AU from './audio.mjs?v=3.2';
+import * as AL from './align.mjs?v=3.2';
+import { autoCover, loadFonts, setFonts } from './draw.mjs?v=3.2';
+import { fillCt, retime, makeLrcWords } from './ktvtime.mjs?v=3.2';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=3.2';
+import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=3.2';
+import { fontUI } from './fontui.mjs?v=3.2';
+import { startBg } from './bg.mjs?v=3.2';
+import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=3.2';
 
-const VERSION = '3.1';
+const VERSION = '3.2';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, copyEd: {}, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -104,7 +104,7 @@ $('btnLogoX').onclick = () => setLogo(null);   // 沒放就沒有；上次的留
 $('btnLogoOld').onclick = async () => { try { const b = await kv('readonly', s => s.get('logo')); if (b) await setLogo(b); } catch { } };
 const oldLogo = async () => { let b = null; try { b = await kv('readonly', s => s.get('logo')); } catch { } $('btnLogoOld').hidden = !b || !!S.logo; };
 for (const k of ['artist', 'suffix', 'gkey', 'lang', 'ktvMode', 'clipMode', 'style', 'lyricist', 'composer', 'vq']) { const v = LS.getItem('mv.' + k); if (v != null) $(k).value = v; $(k).addEventListener('change', () => { LS.setItem('mv.' + k, $(k).value); pvDirty(); }); }
-for (const k of ['oYT', 'oDY', 'oCH', 'oKTV', 'oKTVV', 'oLoud', 'oAI', 'oCopy']) { const v = LS.getItem('mv.' + k); if (v != null) $(k).checked = v === '1'; $(k).addEventListener('change', () => LS.setItem('mv.' + k, $(k).checked ? '1' : '0')); }
+for (const k of ['oYT', 'oDY', 'oCH', 'oKTV', 'oKTVV', 'oHG', 'oLoud', 'oAI', 'oCopy']) { const v = LS.getItem('mv.' + k); if (v != null) $(k).checked = v === '1'; $(k).addEventListener('change', () => LS.setItem('mv.' + k, $(k).checked ? '1' : '0')); }
 $('english').addEventListener('change', () => { if (S.cues.length && !S.busy) { english(); showEditor(); edited(); } });
 $('ktvMode').addEventListener('change', () => { S.ktv = null; });
 $('title').addEventListener('input', () => pvDirty());
@@ -182,7 +182,7 @@ async function setCover(b) { S.cover = await bmp(b); S.coverBlob = b; S.coverN =
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=3.1');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=3.2');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) await setCover(new Blob([im.data], { type: im.mimeType }));
     inp.dispose?.();
@@ -407,7 +407,8 @@ function loudest(n) { // 純音樂：找最大聲的一段
   const p = S.audio.pw;
   let best = 0, bs = -1; for (let i = 0; i + n <= p.length; i++) { const s = p.slice(i, i + Math.floor(n)).reduce((a, b) => a + b, 0); if (s > bs) { bs = s; best = i; } } return best;
 }
-const wantKtv = () => $('oKTV').checked || $('oKTVV').checked;
+const wantKtv = () => $('oKTV').checked || $('oKTVV').checked || $('oHG').checked;
+const hgTip = () => { $('hgTip').hidden = !$('oHG').checked; }; $('oHG').addEventListener('change', hgTip); hgTip();
 // 去人聲失敗不影響其他東西；同一輪不重試
 async function ktvTry() {
   if (S.ktv || S.ktvBad) return S.ktv;
@@ -511,18 +512,23 @@ async function makeVideos() {
   if ($('oYT').checked) jobs.push({ label: 'YouTube 影片', W: 1920, H: 1080, start: 0, dur: T, name: `${n}_YT_16x9.mp4` });
   if ($('oDY').checked) jobs.push({ label: '抖音整首', W: 1080, H: 1920, start: 0, dur: T, name: `${n}_抖音_9x16.mp4` });
   if ($('oCH').checked) jobs.push(...clipJobs(getClips()));
-  const wantK = $('oKTV').checked, wantV = $('oKTVV').checked;
-  if (!jobs.length && !wantK && !wantV) throw new Error('請至少勾一種要做的東西');
+  const wantK = $('oKTV').checked, wantV = $('oKTVV').checked, wantH = $('oHG').checked;
+  if (!jobs.length && !wantK && !wantV && !wantH) throw new Error('請至少勾一種要做的東西');
   await loudness();
   if (wantKtv()) await ktvTry();
   fillCt(S.cues, S.ktv?.rms, true);
   clearOuts(); $('s4').hidden = false;
   if (S.cues.length) { addOut(`${n}_字幕.srt`, new Blob([AL.makeSrt(S.cues)], { type: 'text/plain' })); if (S.cues.some(c => c.en)) addOut(`${n}_英文字幕.srt`, new Blob([AL.makeSrt(S.cues, 'en')], { type: 'text/plain' })); }
   if (S.copy) { S.copyN = n; for (const [k, t] of [['YT文案', ytText(S.copy.f)], ['抖音文案', dyText(S.copy.f)]]) addOut(`${n}_${k}.txt`, new Blob([t], { type: 'text/plain' }), t); }
-  if (wantK || wantV) {
+  if (wantK || wantV || wantH) {
     check(); const k = await ktvTry();
     if (k) {
       if (wantK) { addOut(`${n}_KTV伴奏_${k.q === 'high' ? '和聲多' : '快速'}.mp3`, k.back); addOut(`${n}_主唱人聲.mp3`, k.lead); if (S.cues.length) addOut(`${n}.lrc`, new Blob([AL.makeLrc(S.cues, songName(), $('artist').value.trim())], { type: 'text/plain' })); }
+      if (wantH) {   // 歡歌 LIVE：伴奏和歌詞檔名一樣
+        const b = `${n}_歡歌伴奏`; addOut(`${b}.mp3`, k.back);
+        if (S.cues.length) { addOut(`${b}.lrc`, new Blob([AL.makeLrc(S.cues, songName(), $('artist').value.trim())], { type: 'text/plain' })); addOut(`${b}_逐字.lrc`, new Blob([makeLrcWords(S.cues, songName(), $('artist').value.trim())], { type: 'text/plain' })); }
+        else log('沒有歌詞，歡歌只做了伴奏 MP3', true);
+      }
       if (wantV) jobs.push({ label: 'KTV 影片', W: 1920, H: 1080, start: 0, dur: T, name: `${n}_KTV_16x9.mp4`, audio: k, ktv: true });
     }
   }

@@ -1,6 +1,6 @@
 // 影片樣式共用的底子
-import { NB, FPS } from './audio.mjs?v=3.1';
-import { Scene, tf, lf, TFAT, canvas, rgb2hsv, hsv2rgb, darkEdge } from './draw.mjs?v=3.1';
+import { NB, FPS } from './audio.mjs?v=3.2';
+import { Scene, tf, lf, TFAT, canvas, rgb2hsv, hsv2rgb, darkEdge } from './draw.mjs?v=3.2';
 
 export const rgba = (c, a) => `rgba(${c.map(Math.round)},${a})`;
 export const coverFit = (x, img, X, Y, w, h) => { const s = Math.max(w / img.width, h / img.height), a = w / s, b = h / s; x.drawImage(img, (img.width - a) / 2, (img.height - b) / 2, a, b, X, Y, w, h); };

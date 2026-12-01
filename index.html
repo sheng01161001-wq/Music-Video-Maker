@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SONOVIA 聲音與視界</title>
-<link rel="icon" href="icon-192.png?v=3.1">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.1">
+<link rel="icon" href="icon-192.png?v=3.2">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.2">
 <meta name="apple-mobile-web-app-title" content="SONOVIA">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="style.css?v=3.1">
+<link rel="stylesheet" href="style.css?v=3.2">
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
-<header><h1><img src="logo.webp?v=3.1" alt="SONOVIA 聲音與視界" width="1000" height="593"></h1><div class="tool"><span id="ver"></span><label id="devBox">裝置 <select id="device"><option value="auto">自動</option><option value="pc">電腦</option><option value="phone">手機</option></select> <b id="devNow"></b></label><button id="btnHelp" class="ghost">使用說明</button></div></header>
+<header><h1><img src="logo.webp?v=3.2" alt="SONOVIA 聲音與視界" width="1000" height="593"></h1><div class="tool"><span id="ver"></span><label id="devBox">裝置 <select id="device"><option value="auto">自動</option><option value="pc">電腦</option><option value="phone">手機</option></select> <b id="devNow"></b></label><button id="btnHelp" class="ghost">使用說明</button></div></header>
 <main>
 <section id="warn" class="card bad" hidden></section>
 
@@ -54,6 +54,8 @@
     <div class="group"><h3>KTV</h3>
       <label>KTV 伴奏（去主唱、留和聲＋歌詞檔）<input type="checkbox" id="oKTV" checked></label>
       <label>KTV 影片（橫式、配伴奏、逐字變色）<input type="checkbox" id="oKTVV" checked></label>
+      <label>歡歌 LIVE 用（去主唱伴奏 MP3＋動態歌詞檔）<input type="checkbox" id="oHG"></label>
+      <p class="hint" id="hgTip" hidden>會多出三個檔：伴奏 MP3、一般動態歌詞 .lrc、逐字動態歌詞 .lrc（檔名一樣，逐字版多「_逐字」）。歡歌沒有公布規格，先用一般版 .lrc，不行再換逐字版。提醒：歡歌條款寫上傳的內容等於授權給歡歌使用，請先看過再傳。</p>
       <label>歌名字體<button type="button" class="ghost fbtn" data-font="ktvTF"></button><select id="ktvTF" hidden></select></label>
       <label>歌詞字體<button type="button" class="ghost fbtn" data-font="ktvLF"></button><select id="ktvLF" hidden></select></label>
       <label>作詞<input id="lyricist" class="sm" placeholder="KTV 片頭用"></label>
@@ -153,7 +155,7 @@
     <li>做好後在最下面下載影片、字幕和文案；「文案與標籤」那一區可以改、可以直接複製。</li>
     <li>字幕有紅底的地方請聽一下，改好再按「產生影片」重做；整首都不準就按「🔁 重新聽一次」。</li>
   </ol>
-  <p>音檔、照片都在你自己電腦處理，不會上傳。做的時候請不要關掉這個網頁。KTV 伴奏會做出伴奏、單獨的主唱（練唱用）兩個 MP3 和 .lrc 歌詞檔，有獨立顯示卡用高品質，手機和一般電腦用快速；伴奏會留和聲，副歌可能殘留一點主唱。KTV 影片是標準 KTV 樣式：最下面兩行大字，照主唱的聲音逐字變色，前奏和間奏後有三個圓點倒數，片頭有歌名、演唱、作詞、作曲（沒填就不顯示）。沒有獨立顯示卡的電腦聽歌會比較慢，可以改丟 CapCut 匯出的 .srt 字幕檔。</p>
+  <p>音檔、照片都在你自己電腦處理，不會上傳。做的時候請不要關掉這個網頁。KTV 伴奏會做出伴奏、單獨的主唱（練唱用）兩個 MP3 和 .lrc 歌詞檔；勾「歡歌 LIVE 用」會另外做檔名一樣的伴奏 MP3、動態歌詞 .lrc 和逐字版，有獨立顯示卡用高品質，手機和一般電腦用快速；伴奏會留和聲，副歌可能殘留一點主唱。KTV 影片是標準 KTV 樣式：最下面兩行大字，照主唱的聲音逐字變色，前奏和間奏後有三個圓點倒數，片頭有歌名、演唱、作詞、作曲（沒填就不顯示）。沒有獨立顯示卡的電腦聽歌會比較慢，可以改丟 CapCut 匯出的 .srt 字幕檔。</p>
   <p class="hint">字型：Zen Kurenaido、清松手寫體2、Kaushan Script、Chiron GoRound TC、Noto Sans TC、Noto Serif TC、LXGW WenKai TC、LXGW Marker Gothic、Huninn、Iansui、WDXL Lubrifont TC、辰宇落雁體、清松手寫體、內海字體、CEF Fonts CJK、苦累蛙圓體、悠哉字體、隨峰體、何某手寫體、大波浪圓體、道源符體、瀞ノグリッチ黒体／明朝、宇文天穹、饅頭黑體、Tanugo、Yusei Magic、Chalk JP、Chalk-S JP（皆為 SIL OFL 授權，網頁用的是刪減字數版），851 手書き雑フォント、851 マカポップ（8:51:22 pm，允許改造與再配布）。語音辨識：Whisper（transformers.js）。去人聲：Mel-Band RoFormer Karaoke（aufr33／viperx）、ONNX Runtime Web。MP3：lamejs（LGPL）。影片封裝：Mediabunny。</p>
   <form method="dialog"><button class="main">知道了</button></form>
 </dialog>
@@ -167,6 +169,6 @@
   <input id="fFile" type="file" accept=".ttf,.otf,.woff,.woff2" multiple hidden>
 </dialog>
 <input id="logoFile" type="file" accept="image/*" hidden>
-<script type="module" src="app.mjs?v=3.1"></script>
+<script type="module" src="app.mjs?v=3.2"></script>
 </body>
 </html>

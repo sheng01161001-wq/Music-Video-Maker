@@ -1,5 +1,5 @@
 // 逐字時間：把「每個字什麼時候唱」算出來，有主唱人聲時再照人聲起落修正
-import { bare } from './align.mjs?v=3.1';
+import { bare } from './align.mjs?v=3.2';
 
 /** 歌詞切成單位（中文一字、英文一個單字），記住在原句的位置；順序跟 align 的 tokens 一致 */
 export function units(text) {
@@ -100,4 +100,18 @@ export function unitAt(ct, t) {
   let i = 0; while (i < ct.length && t >= ct[i][1]) i++;
   if (i >= ct.length) return ct.length;
   return i + Math.max(0, Math.min(1, (t - ct[i][0]) / Math.max(0.02, ct[i][1] - ct[i][0])));
+}
+
+/** 逐字動態歌詞（增強型 LRC）：[行時間]<字時間>字<字時間>字…<句尾時間> */
+export function makeLrcWords(cues, title, artist) {
+  const p2 = n => String(n).padStart(2, '0'), ts = t => { const c = Math.max(0, Math.round(t * 100)); return `${p2(Math.floor(c / 6000))}:${p2(Math.floor(c / 100) % 60)}.${p2(c % 100)}`; };
+  const out = [`[ti:${title}]`]; if (artist) out.push(`[ar:${artist}]`);
+  cues.forEach((c, i) => {
+    if (!c.text) return;
+    const us = units(c.text), ct = c.ct || []; let t = 0; const up = v => (t = Math.max(t, v));   // 時間只能往後走
+    if (us.length && us.length === ct.length) out.push(`[${ts(ct[0][0])}]` + us.map((u, k) => `<${ts(up(ct[k][0]))}>` + c.text.slice(k ? u.at : 0, us[k + 1] ? us[k + 1].at : undefined).replace(/[<>]/g, '')).join('') + `<${ts(up(ct[ct.length - 1][1]))}>`);
+    else out.push(`[${ts(c.s)}]${c.text}`);
+    const e = Math.max(t, c.e); if (!cues[i + 1] || cues[i + 1].s - e > 5) out.push(`[${ts(e)}]`);
+  });
+  return out.join('\r\n') + '\r\n';
 }
