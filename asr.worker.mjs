@@ -1,7 +1,7 @@
 // 聽歌（背景工作）：Whisper 語音辨識，全部在自己電腦跑，音檔不會上傳
 import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 
-import { dir, nameOf, getFile, save, download } from './models.mjs?v=2.6';
+import { dir, nameOf, getFile, save, download } from './models.mjs?v=2.7';
 if (self.crossOriginIsolated && env.backends?.onnx?.wasm) env.backends.onnx.wasm.numThreads = Math.max(1, Math.min(8, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
 env.allowLocalModels = false; env.useBrowserCache = false;
 // 不能寫成頂層 await：會漏掉主程式第一個訊息
@@ -61,6 +61,7 @@ const glue = list => { const out = []; for (const c of list) { const p = out[out
 const clean = (chunks, off = 0) => glue((chunks || []).filter(c => c.timestamp && c.timestamp[0] != null).map(c => ({ s: c.timestamp[0] + off, e: (c.timestamp[1] ?? c.timestamp[0] + 0.3) + off, text: c.text })));
 
 onmessage = async ({ data: m }) => {
+  const hb = setInterval(() => postMessage({ alive: 1 }), 1000);   // 每秒報平安，畫面才知道沒當掉
   try {
     await ready; if (!pipe) await load(!!m.nogpu, m.lite);
     perChar = m.lang === 'zh' || m.lang === 'ja';
@@ -75,4 +76,5 @@ onmessage = async ({ data: m }) => {
     report = false;
     postMessage({ id: m.id, heard: clean(r.chunks, m.off || 0) });
   } catch (e) { postMessage({ id: m.id, error: e.message || String(e) }); }
+  finally { clearInterval(hb); }
 };

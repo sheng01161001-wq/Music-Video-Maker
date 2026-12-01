@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SONOVIA 聲音與視界</title>
-<link rel="icon" href="icon-192.png?v=2.6">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2.6">
+<link rel="icon" href="icon-192.png?v=2.7">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2.7">
 <meta name="apple-mobile-web-app-title" content="SONOVIA">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="style.css?v=2.6">
+<link rel="stylesheet" href="style.css?v=2.7">
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
-<header><h1><img src="logo.webp?v=2.6" alt="SONOVIA 聲音與視界" width="1000" height="593"></h1><div class="tool"><span id="ver"></span><label id="devBox">裝置 <select id="device"><option value="auto">自動</option><option value="pc">電腦</option><option value="phone">手機</option></select> <b id="devNow"></b></label><button id="btnHelp" class="ghost">使用說明</button></div></header>
+<header><h1><img src="logo.webp?v=2.7" alt="SONOVIA 聲音與視界" width="1000" height="593"></h1><div class="tool"><span id="ver"></span><label id="devBox">裝置 <select id="device"><option value="auto">自動</option><option value="pc">電腦</option><option value="phone">手機</option></select> <b id="devNow"></b></label><button id="btnHelp" class="ghost">使用說明</button></div></header>
 <main>
 <section id="warn" class="card bad" hidden></section>
 
@@ -68,7 +68,7 @@
     <div class="cols"><b>歌詞影片</b><label>歌名 <input type="color" id="c_lt"></label><label>歌詞（還沒唱） <input type="color" id="c_lu"></label><label>歌詞（唱過） <input type="color" id="c_ls"></label><label><input type="checkbox" id="c_lAuto"> 唱過的跟封面配色</label></div>
     <div class="row"><button type="button" id="btnColReset" class="ghost">全部恢復預設</button><span class="hint">字的外框會自動配黑或白。字幕做好後在預覽馬上看得到。</span></div>
   </details>
-  <details><summary>看 KTV 字體的樣子</summary><img id="fontPv" src="fonts/preview.png?v=2.6" alt="KTV 字體預覽" loading="lazy"><p class="hint">「歌名字體」包含演唱、作詞、作曲。字幕做好後按「看 KTV」，換字體會馬上看到。</p></details>
+  <details><summary>看 KTV 字體的樣子</summary><img id="fontPv" src="fonts/preview.png?v=2.7" alt="KTV 字體預覽" loading="lazy"><p class="hint">「歌名字體」包含演唱、作詞、作曲。字幕做好後按「看 KTV」，換字體會馬上看到。</p></details>
   <details><summary>自動翻英文、寫文案（要 Gemini 免費金鑰，不填也能做影片）</summary>
     <p class="hint">到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> 按「Create API key」，把那串字貼在這裡。金鑰只存在你這台電腦的瀏覽器；用的時候只會把歌名和歌詞傳給 Google。</p>
     <label>Gemini 金鑰<input id="gkey" type="password" autocomplete="off"></label>
@@ -134,10 +134,12 @@
 </section>
 </main>
 
+<div id="live" hidden role="status" aria-live="off"><i class="dot"></i><div class="lv"><b id="liveMsg"></b><span id="liveSub"></span><div class="bar"><i id="liveBar"></i></div></div><button id="liveStop">停止</button><button id="liveX" hidden aria-label="關閉">✕</button></div>
+
 <dialog id="help">
   <h2>使用說明</h2>
   <ol>
-    <li>用電腦的 <b>Chrome 或 Edge</b> 打開。手機也可以，但比較慢、品質差一點；做的時候螢幕要開著，不要切到別的 App。</li>
+    <li>用電腦的 <b>Chrome 或 Edge</b> 打開。手機也可以，但比較慢、品質差一點；做的時候螢幕要開著，不要切到別的 App；畫面最下面會顯示「🟢 正在跑」，秒數有在動就是沒當機。</li>
     <li>把<b>音檔</b>拖進來；有封面照片和歌詞就一起拖（歌詞也可以直接貼上）。</li>
     <li>按「開始，做到好」。第一次要下載語音辨識檔（電腦約 560 MB、手機約 300 MB），勾 KTV 再多下載去人聲模型（高品質 460 MB、快速 53 MB），之後都不用再下載。</li>
     <li>做好後在最下面下載影片、字幕和文案；「文案與標籤」那一區可以改、可以直接複製。</li>
@@ -148,6 +150,6 @@
   <form method="dialog"><button class="main">知道了</button></form>
 </dialog>
 <input id="logoFile" type="file" accept="image/*" hidden>
-<script type="module" src="app.mjs?v=2.6"></script>
+<script type="module" src="app.mjs?v=2.7"></script>
 </body>
 </html>

@@ -1,14 +1,14 @@
 // SONOVIA 聲音與視界（音樂影片產生器）：主流程
-import * as AU from './audio.mjs?v=2.6';
-import * as AL from './align.mjs?v=2.6';
-import { autoCover, loadFonts } from './draw.mjs?v=2.6';
-import { fillCt, retime } from './ktvtime.mjs?v=2.6';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=2.6';
-import { KtvScene, makeKtvBg, KTV_FONTS, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=2.6';
-import { startBg } from './bg.mjs?v=2.6';
-import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=2.6';
+import * as AU from './audio.mjs?v=2.7';
+import * as AL from './align.mjs?v=2.7';
+import { autoCover, loadFonts } from './draw.mjs?v=2.7';
+import { fillCt, retime } from './ktvtime.mjs?v=2.7';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=2.7';
+import { KtvScene, makeKtvBg, KTV_FONTS, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=2.7';
+import { startBg } from './bg.mjs?v=2.7';
+import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=2.7';
 
-const VERSION = '2.6';
+const VERSION = '2.7';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, copyEd: {}, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -17,7 +17,61 @@ window.S = S;
 // ---------- 小工具 ----------
 const bmp = f => createImageBitmap(f);
 const log = (t, bad) => { const li = document.createElement('li'); li.textContent = (bad ? '⚠ ' : '✓ ') + t; if (bad) li.className = 'e'; $('log').append(li); };
-const prog = (msg, p) => { $('clipProg').textContent = S.busy ? msg + (p != null ? `　${Math.round(p * 100)}%` : '') : ''; $('prog').hidden = false; $('msg').textContent = msg + (p != null ? `　${Math.round(p * 100)}%` : ''); document.querySelector('#prog i').style.width = (p == null ? 100 : p * 100) + '%'; };
+const prog = (msg, p) => {
+  const t = msg + (p != null ? `　${Math.round(p * 100)}%` : ''), bar = document.querySelector('#prog i');
+  $('clipProg').textContent = S.busy ? t : ''; $('prog').hidden = false; $('msg').textContent = t; bar.style.width = (p == null ? 100 : p * 100) + '%';
+  bar.parentElement.classList.toggle('ind', S.busy && (p == null || p >= 1));   // 算不出百分比的步驟：跑馬燈，不要看起來像做完
+  if (S.busy) liveProg(msg, p);
+};
+// ---------- 狀態列：看得出來是還在跑、比較久、還是可能卡住 ----------
+const LV = { on: false };
+const clock = ms => mmss(Math.max(0, ms) / 1000);
+function alive() { if (!/^(下載|載入)/.test(LV.msg || '')) LV.beat = Date.now(); }   // 背景程式每秒報平安（下載時網路斷了它也會報，不能算）
+function liveProg(msg, p) {
+  LV.beat = LV.last = Date.now(); const key = msg.replace(/[\d.／]+/g, '');
+  if (key !== LV.key || (p ?? 0) < LV.p0) Object.assign(LV, { key, t0: Date.now(), p0: p ?? 0 });
+  LV.msg = msg; LV.p = p; liveDraw();
+}
+function liveDraw() {
+  if (!LV.on) return;
+  const now = Date.now(), quiet = now - LV.beat, idle = now - LV.last, d = LV.p != null && LV.p < 1 ? LV.p - LV.p0 : 0, el = now - LV.t0, st = quiet > 180000 ? 'bad' : quiet > 15000 || idle > 60000 ? 'slow' : 'ok';
+  const eta = d > 0.04 && el > 8000 ? `，這一步約剩 ${clock(el * (1 - LV.p) / d)}` : '';
+  $('live').className = st; $('liveMsg').textContent = LV.msg + (LV.p != null && LV.p < 1 ? `　${Math.round(LV.p * 100)}%` : '');
+  $('liveSub').textContent = (st === 'ok' ? '🟢 正在跑' : st === 'slow' ? `🟡 ${quiet < 15000 ? '程式有回應，' : ''}這一步比較久（${clock(idle)} 沒有新進度），請再等等` : `🔴 ${clock(quiet)} 沒有動靜，可能卡住了，可以按停止再試一次`) + `　已經 ${clock(now - LV.start)}` + (st === 'ok' ? eta : '') + (LV.away ? `　⚠ 剛才離開畫面 ${clock(LV.away)}，手機那段時間可能沒在做` : '');
+  $('liveBar').style.width = (LV.p == null || LV.p >= 1 ? 100 : LV.p * 100) + '%'; $('liveBar').parentElement.classList.toggle('ind', LV.p == null || LV.p >= 1);
+  document.title = (st === 'bad' ? '🔴' : '▶') + (LV.p != null && LV.p < 1 ? Math.round(LV.p * 100) + '% ' : ' ') + 'SONOVIA';
+}
+function liveTick() {
+  if (document.hidden) return;
+  try { sessionStorage.setItem('mv.run', JSON.stringify({ t: Date.now(), msg: LV.msg })); } catch { }
+  liveDraw();
+}
+async function keepAwake() { try { LV.lock = await navigator.wakeLock?.request('screen'); if (!LV.on) keepAwakeEnd(); } catch { } }
+function keepAwakeEnd() { LV.lock?.release?.().catch(() => { }); LV.lock = null; }
+function liveStart() {
+  Object.assign(LV, { on: true, start: Date.now(), t0: Date.now(), beat: Date.now(), last: Date.now(), msg: '準備中', key: '', p: null, p0: 0, away: 0, hid: 0 });
+  clearInterval(LV.timer); clearTimeout(LV.hideT); LV.timer = setInterval(liveTick, 1000); $('live').hidden = false; $('liveStop').hidden = false; $('liveX').hidden = true; document.body.classList.add('live'); keepAwake(); liveTick();
+}
+function liveEnd(kind) {
+  LV.on = false; clearInterval(LV.timer); keepAwakeEnd(); try { sessionStorage.removeItem('mv.run'); } catch { }
+  for (const b of [$('liveBar').parentElement, document.querySelector('#prog .bar')]) b.classList.remove('ind');
+  document.title = (kind === 'done' ? '✅ ' : kind === 'fail' ? '⚠ ' : '') + 'SONOVIA 聲音與視界';
+  if (kind === 'stop') return liveHide();
+  liveNote(kind, $('msg').textContent.replace(/　\d+%$/, ''), `${kind === 'done' ? '✅ 已經做完，不用再等了' : '⚠ 已經停下來了，原因在第 2 區的紅字'}　共花 ${clock(Date.now() - LV.start)}`);
+  if (kind === 'done') { navigator.vibrate?.(200); if (!PHONE) LV.hideT = setTimeout(liveHide, 12000); }
+}
+function liveNote(cls, a, b) { $('live').hidden = false; $('live').className = cls; $('liveMsg').textContent = a; $('liveSub').textContent = b; $('liveBar').style.width = '100%'; $('liveStop').hidden = true; $('liveX').hidden = false; document.body.classList.add('live'); }
+function liveHide() { clearTimeout(LV.hideT); $('live').hidden = true; document.body.classList.remove('live'); }
+$('liveX').onclick = liveHide; $('liveStop').onclick = () => { if (confirm('要停止嗎？')) $('btnStop').onclick(); };
+document.addEventListener('visibilitychange', () => {
+  if (!LV.on) return;
+  if (document.hidden) { LV.hid = Date.now(); return; }
+  if (LV.hid) { const g = Date.now() - LV.hid; LV.hid = 0; if (PHONE && g > 3000) LV.away += g; LV.beat = LV.last = Date.now(); }   // 離開的時間不算「沒動靜」
+  keepAwake(); liveDraw();
+});
+// 網頁被手機關掉（記憶體不夠）會自己重新整理：回來時說清楚
+addEventListener('pagehide', e => { if (!e.persisted) try { sessionStorage.removeItem('mv.run'); } catch { } });
+try { const r = JSON.parse(sessionStorage.getItem('mv.run') || 'null'); sessionStorage.removeItem('mv.run'); if (r) liveNote('fail', '剛才做到一半，網頁被關掉了', `⚠ 停在「${r.msg}」，多半是記憶體不夠。請把檔案再丟一次（字幕如果做好了會接著用），關掉其他 App、一次只勾一種影片再試`); } catch { }
 const songName = () => $('title').value.trim() || '我的歌';
 const safe = s => s.replace(/[\\/:*?"<>|]/g, '_');
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -121,7 +175,7 @@ async function take(list) {
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=2.6');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=2.7');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) { const b = new Blob([im.data], { type: im.mimeType }); S.cover = await bmp(b); S.coverUrl = URL.createObjectURL(b); }
     inp.dispose?.();
@@ -148,6 +202,7 @@ function asrAsk(y, opt) {
     asr.onmessage = ({ data: d }) => {
       if (d.load != null) prog(`${d.dl ? '下載語音辨識檔（只有第一次）' : d.load >= d.size ? '啟動語音辨識，約一分鐘 ' : '載入語音辨識檔 '}${(d.load / 1e6).toFixed(0)}／${(d.size / 1e6).toFixed(0)} MB`, d.size ? d.load / d.size : 0);
       else if (d.slow) log('這台電腦沒有可用的顯示卡加速，聽歌會比較慢', true);
+      else if (d.alive) alive();
       else if (d.asr != null) prog('正在聽歌、對字幕時間', d.asr);
       else if (d.id) { const j = asr.jobs.get(d.id); asr.jobs.delete(d.id); d.error ? j?.no(new Error(d.error)) : j?.ok(d.heard); }
     };
@@ -335,6 +390,7 @@ function ktvOnce(force) {
     const end = () => { w.terminate(); if (S.worker === w) S.worker = null; };
     prog('準備去人聲', 0);
     w.onmessage = ({ data: d }) => {
+      if (d.alive) return alive();
       if (d.load != null) prog(`下載去人聲模型（只有第一次）${(d.load / 1e6).toFixed(0)}／${(d.size / 1e6).toFixed(0)} MB`, d.size ? d.load / d.size : 0);
       else if (d.error) { end(); no(new Error(d.error)); }
       else if (d.fell) { end(); log('高品質去人聲這台跑不動，改用快速版', true); ktvOnce('lite').then(ok, no); }
@@ -401,12 +457,11 @@ async function makeVideos() {
 }
 
 async function run(fn) {
-  if (S.busy) return; S.busy = true; S.stop = false; let lock = null; stopTap();
+  if (S.busy) return; S.busy = true; S.stop = false; let kind = 'done'; stopTap(); liveStart();
   const btns = [...['btnGo', 'btnSub', 'btnRender', 'btnCopy', 'btnClipRun'].map($), ...document.querySelectorAll('.cut')]; btns.forEach(b => b.disabled = true); $('btnStop').hidden = false;
-  try { lock = await navigator.wakeLock?.request('screen'); } catch { }
   try { await S.tables; await S.gpuP; S.partial = false; S.ktvBad = ''; await fn(); prog(S.partial === 'pick' ? '字幕好了。請選要剪的段落，再按下面的「產生影片」' : S.partial === 'sub' ? '字幕好了，檢查完按「產生影片」' : S.partial === 're' ? '重新聽好了，檢查完按「產生影片」' : S.partial === 'copy' ? '文案寫好了' : S.partial ? '做完了，但有一項沒做成，看下面紅字' : '全部完成 🎉', 1); }
-  catch (e) { if (e instanceof Stop) prog('已停止', 0); else { console.error(e); log(zh(e), true); prog('沒有做完，原因看下面紅字', 0); } }
-  finally { killAsr(); S.busy = false; [...btns, ...document.querySelectorAll('.cut')].forEach(b => b.disabled = !S.file); $('btnStop').hidden = true; lock?.release?.().catch(() => { }); }
+  catch (e) { if (e instanceof Stop) { kind = 'stop'; prog('已停止', 0); } else { kind = 'fail';  console.error(e); log(zh(e), true); prog('沒有做完，原因看下面紅字', 0); } }
+  finally { killAsr(); S.busy = false; [...btns, ...document.querySelectorAll('.cut')].forEach(b => b.disabled = !S.file); $('btnStop').hidden = true; liveEnd(kind); }
 }
 $('btnStop').onclick = () => { S.stop = true; killAsr(); if (S.worker) { S.worker.terminate(); S.worker = null; S.workerNo?.(new Stop('已停止')); } };
 $('btnGo').onclick = () => run(async () => { $('log').replaceChildren(); await prepare(); await subtitles(); await ai(); showEditor();
