@@ -1,12 +1,12 @@
 // 選字型的視窗：每一款都直接用那個字體顯示，點了就選
-import { GROUPS, allFonts, fontOf, family, loadKtvFonts, loadMine, addMine, delMine } from './fonts.mjs?v=3.0';
-import { loadFonts } from './draw.mjs?v=3.0';
+import { GROUPS, allFonts, fontOf, family, loadKtvFonts, loadMine, addMine, delMine } from './fonts.mjs?v=3.1';
+import { loadFonts } from './draw.mjs?v=3.1';
 const $ = id => document.getElementById(id), BASEURL = import.meta.url, SAMPLE = '聽見你的聲音';
 const pv = new Map();
 /** 小預覽檔（一款約十幾 KB，只有範例那幾個字） */
 function loadPv(x) {
   if (x.mine) return loadKtvFonts(BASEURL, [x.id]).then(() => `"KTV ${x.id}"`);
-  if (!pv.has(x.id)) pv.set(x.id, (async () => { const n = 'PV ' + x.id, ff = new FontFace(n, `url(${new URL(`fonts/pv/${x.id}.woff2`, BASEURL)})`); await ff.load(); document.fonts.add(ff); return `"${n}"`; })().catch(() => { pv.delete(x.id); return null; }));
+  if (!pv.has(x.id)) pv.set(x.id, (async () => { const n = 'PV ' + x.id, ff = new FontFace(n, `url(${new URL(`fonts/pv/${x.id}.woff2`, BASEURL)})`); await ff.load(); document.fonts.add(ff); if (x.miss > 60 && x.fb !== x.id) return `"${n}",${await loadPv(fontOf(x.fb)) || 'sans-serif'}`; return `"${n}"`; })().catch(() => { pv.delete(x.id); return null; }));
   return pv.get(x.id);
 }
 /** slots：[{ id: 下拉選單 id, name, sample() }]；onPick：選好了 */
@@ -20,7 +20,7 @@ export function fontUI(slots, onPick, label) {
     const me = ++seq, x = fontOf(value(cur)), el = $('fBig'); $('fName').textContent = x.name; el.textContent = cur.sample(); $('fState').textContent = '字型下載中…';
     try { if (!x.file && !x.mine) await loadFonts(BASEURL); else await loadKtvFonts(BASEURL, [x.id]); } catch (e) { if (me === seq) $('fState').textContent = '⚠ ' + e.message; return; }
     if (me !== seq) return; el.style.font = `${x.w} 34px ${family(x)}`; el.style.webkitTextStroke = x.fat ? `${(34 * x.fat).toFixed(2)}px currentColor` : '';
-    $('fState').textContent = x.mine ? '你自己加的字型，只存在這台裝置的瀏覽器' : x.miss > 60 ? `常用字少 ${x.miss} 個，缺的字會自動用別的字型補` : '';
+    $('fState').textContent = x.mine ? '你自己加的字型，只存在這台裝置的瀏覽器' : x.miss > 60 ? `常用字少 ${x.miss} 個，缺的字會用「${fontOf(x.fb).name.replace(/（.*/, '')}」補` : '';
   }
   function list() {
     const box = $('fList'); box.replaceChildren();

@@ -1,5 +1,5 @@
 // 逐字時間：把「每個字什麼時候唱」算出來，有主唱人聲時再照人聲起落修正
-import { bare } from './align.mjs?v=3.0';
+import { bare } from './align.mjs?v=3.1';
 
 /** 歌詞切成單位（中文一字、英文一個單字），記住在原句的位置；順序跟 align 的 tokens 一致 */
 export function units(text) {

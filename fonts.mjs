@@ -17,19 +17,21 @@ export const FONTS = [
   f('chalk', '粉筆體', 'fun', 'x-chalk', 400, 0.012), f('chalks', '粉筆字 S', 'fun', 'x-chalks', 400, 0.012), f('glitchs', '故障風黑體', 'fun', 'x-glitchs'), f('glitchm', '故障風明體', 'fun', 'x-glitchm'), f('daoist', '道源符體（看不懂的符）', 'fun', 'x-daoist', 400, 0.01),
 ];
 const MISS = { chenyu: 46, jason1: 172, jason3: 14, jason4: 468, jason5: 11, nani: 16, popg: 48, glitchs: 122, glitchm: 122, mantou: 87, mkpop: 150, tanugo: 929, tanugor: 929, yusei: 930, chalk: 614, chalks: 906 };   // 由轉檔時算好的缺字數填入
-for (const x of FONTS) x.miss = MISS[x.id] || 0;
+// 缺的字用最像的字型補（日文字型常沒有「你」「妳」）
+const FB = { tanugo: 'marker', tanugor: 'marker', yusei: 'marker', chalk: 'kai', chalks: 'marker', mkpop: 'yan', jason1: 'jason6', jason4: 'popg', chenyu: 'jason5', glitchs: 'black', glitchm: 'song', mantou: 'black' };
+for (const x of FONTS) { x.miss = MISS[x.id] || 0; x.fb = FB[x.id] || (x.file ? 'fen' : ''); }
 
 // ---------- 使用者自己的字型 ----------
 export const MINE = [];
 const db = () => new Promise((ok, no) => { const r = indexedDB.open('mv', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function store(mode, fn) { const d = await db(); try { return await new Promise((ok, no) => { const r = fn(d.transaction('kv', mode).objectStore('kv')); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); } finally { d.close(); } }
 let mineP;
-export const loadMine = () => mineP ||= (async () => { try { const l = await store('readonly', s => s.get('fonts')) || []; MINE.length = 0; for (const m of l) MINE.push({ ...f(m.id, m.name, 'mine', null, 400, 0), mine: true }); } catch { } })();
+export const loadMine = () => mineP ||= (async () => { try { const l = await store('readonly', s => s.get('fonts')) || []; MINE.length = 0; for (const m of l) MINE.push({ ...f(m.id, m.name, 'mine', null, 400, 0), mine: true, fb: 'fen' }); } catch { } })();
 export async function addMine(file) {
   const buf = await file.arrayBuffer(), name = file.name.replace(/\.[^.]+$/, '').slice(0, 30), id = 'u' + Date.now().toString(36) + Math.floor(Math.random() * 1e4);
   await new FontFace('probe', buf.slice(0)).load();   // 讀不到會直接丟錯
   const l = await store('readonly', s => s.get('fonts')) || []; l.push({ id, name }); await store('readwrite', s => s.put(new Blob([buf]), 'font.' + id)); await store('readwrite', s => s.put(l, 'fonts'));
-  MINE.push({ ...f(id, name, 'mine', null), mine: true }); return id;
+  MINE.push({ ...f(id, name, 'mine', null), mine: true, fb: 'fen' }); return id;
 }
 export async function delMine(id) {
   const l = (await store('readonly', s => s.get('fonts')) || []).filter(m => m.id !== id); await store('readwrite', s => s.put(l, 'fonts')); await store('readwrite', s => s.delete('font.' + id));
@@ -37,13 +39,13 @@ export async function delMine(id) {
 }
 export const allFonts = () => [...FONTS, ...MINE];
 export const fontOf = id => allFonts().find(x => x.id === id) || FONTS[0];
-export const family = x => x.file || x.mine ? `"KTV ${x.id}","Microsoft JhengHei","PingFang TC",sans-serif` : BASE;
+export const family = x => x.file || x.mine ? `"KTV ${x.id}",${x.fb && x.fb !== x.id ? `"KTV ${x.fb}",` : ''}"Microsoft JhengHei","PingFang TC",sans-serif` : BASE;
 export const css = (x, size) => `${x.w} ${size}px ${family(x)}`;
 const loaded = new Map();
 /** 只載入用到的字型（一套約 1～3 MB） */
 export async function loadKtvFonts(base, ids) {
   await loadMine();
-  return Promise.all([...new Set(ids.map(fontOf))].filter(x => x.file || x.mine).map(x => {
+  return Promise.all([...new Set(ids.map(fontOf).flatMap(x => x.miss > 0 || x.mine ? [x, fontOf(x.fb)] : [x]))].filter(x => x.file || x.mine).map(x => {
     if (!loaded.has(x.id)) loaded.set(x.id, (async () => {
       const src = x.mine ? await (await store('readonly', s => s.get('font.' + x.id))).arrayBuffer() : `url(${new URL(`fonts/${x.file}.woff2`, base)})`;
       const ff = new FontFace('KTV ' + x.id, src, x.mine ? {} : { weight: String(x.w) }); await ff.load(); (self.fonts || document.fonts).add(ff);
