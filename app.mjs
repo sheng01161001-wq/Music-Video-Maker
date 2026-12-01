@@ -1,14 +1,14 @@
 // SONOVIA 聲音與視界（音樂影片產生器）：主流程
-import * as AU from './audio.mjs?v=2.7';
-import * as AL from './align.mjs?v=2.7';
-import { autoCover, loadFonts } from './draw.mjs?v=2.7';
-import { fillCt, retime } from './ktvtime.mjs?v=2.7';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=2.7';
-import { KtvScene, makeKtvBg, KTV_FONTS, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=2.7';
-import { startBg } from './bg.mjs?v=2.7';
-import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=2.7';
+import * as AU from './audio.mjs?v=2.8';
+import * as AL from './align.mjs?v=2.8';
+import { autoCover, loadFonts } from './draw.mjs?v=2.8';
+import { fillCt, retime } from './ktvtime.mjs?v=2.8';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=2.8';
+import { KtvScene, makeKtvBg, KTV_FONTS, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=2.8';
+import { startBg } from './bg.mjs?v=2.8';
+import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=2.8';
 
-const VERSION = '2.7';
+const VERSION = '2.8';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, copyEd: {}, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -175,7 +175,7 @@ async function take(list) {
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=2.7');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=2.8');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) { const b = new Blob([im.data], { type: im.mimeType }); S.cover = await bmp(b); S.coverUrl = URL.createObjectURL(b); }
     inp.dispose?.();
@@ -366,7 +366,9 @@ function renderOne(job) {
     w.postMessage({ W, H, bg: img, top: ti, art: ai, hasLogo, style: $('style').value, accent, cues: S.cues.map(c => ({ ...c })), spec: S.spec, total: S.audio.dur, L: m.L, R: m.R, start: job.start, dur: job.dur, fade: job.fade, ktv: !!job.ktv, title: o.title, artist: o.artist, lyricist: $('lyricist').value.trim(), composer: $('composer').value.trim(), titleFont: $('ktvTF').value, lyricFont: $('ktvLF').value, colors: colorsNow(), bitrate: LITE ? 3.5e6 : 5e6 }, tr);
   });
 }
-const bgOpt = () => ({ cover: S.cover || autoCover(songName()), title: songName(), artist: $('artist').value.trim(), logo: S.logo, suffix: $('suffix').value.trim(), titleColor: COL.lt });
+let autoC = null;
+const autoCv = t => { if (autoC?.t !== t) autoC = { t, c: autoCover(t) }; return autoC.c; };   // 同一首只畫一次
+const bgOpt = () => ({ cover: S.cover || autoCv(songName()), title: songName(), artist: $('artist').value.trim(), logo: S.logo, suffix: $('suffix').value.trim(), titleColor: COL.lt });
 function chorusSpan() {
   const c = S.cues; if (!c.length) { const n = Math.min(40, S.audio.dur), st = loudest(n); return [st, n]; }
   const [a, b] = S.chorus, st = Math.max(0, c[a].s - 1.2), en = Math.min(S.audio.dur, Math.max(c[b].e + 2, st + 4)); return [st, en - st];
@@ -461,7 +463,7 @@ async function run(fn) {
   const btns = [...['btnGo', 'btnSub', 'btnRender', 'btnCopy', 'btnClipRun'].map($), ...document.querySelectorAll('.cut')]; btns.forEach(b => b.disabled = true); $('btnStop').hidden = false;
   try { await S.tables; await S.gpuP; S.partial = false; S.ktvBad = ''; await fn(); prog(S.partial === 'pick' ? '字幕好了。請選要剪的段落，再按下面的「產生影片」' : S.partial === 'sub' ? '字幕好了，檢查完按「產生影片」' : S.partial === 're' ? '重新聽好了，檢查完按「產生影片」' : S.partial === 'copy' ? '文案寫好了' : S.partial ? '做完了，但有一項沒做成，看下面紅字' : '全部完成 🎉', 1); }
   catch (e) { if (e instanceof Stop) { kind = 'stop'; prog('已停止', 0); } else { kind = 'fail';  console.error(e); log(zh(e), true); prog('沒有做完，原因看下面紅字', 0); } }
-  finally { killAsr(); S.busy = false; [...btns, ...document.querySelectorAll('.cut')].forEach(b => b.disabled = !S.file); $('btnStop').hidden = true; liveEnd(kind); }
+  finally { killAsr(); S.busy = false; [...btns, ...document.querySelectorAll('.cut')].forEach(b => b.disabled = !S.file); $('btnStop').hidden = true; liveEnd(kind); galDirty(); }
 }
 $('btnStop').onclick = () => { S.stop = true; killAsr(); if (S.worker) { S.worker.terminate(); S.worker = null; S.workerNo?.(new Stop('已停止')); } };
 $('btnGo').onclick = () => run(async () => { $('log').replaceChildren(); await prepare(); await subtitles(); await ai(); showEditor();
@@ -498,7 +500,60 @@ $('au').onerror = () => { if (!S.audio || !$('au').getAttribute('src') || S.auWa
 
 // ---------- 字幕編輯 ----------
 let scene = null, dirty = true, rowsEl = [];
-function pvDirty() { dirty = true; }
+function pvDirty() { dirty = true; galDirty(); }
+// ---------- 影片樣式預覽：用自己的封面、歌名、歌詞畫給你看，點圖就選 ----------
+const GAL = { tall: PHONE, seen: false, key: '', run: 0, scene: null, timer: 0, covers: new WeakMap(), n: 0 };
+const galId = o => { if (!o) return 0; if (!GAL.covers.has(o)) GAL.covers.set(o, ++GAL.n); return GAL.covers.get(o); };
+const GAL_SPEC = (() => { const N = 64, F = 300, v = new Float32Array(N * F); for (let f = 0; f < F; f++) for (let b = 0; b < N; b++) v[f * N + b] = Math.max(0, Math.min(1, (0.75 - b / N * 0.45) * (0.45 + 0.55 * Math.abs(Math.sin(f / 15 * Math.PI))) * (0.6 + 0.4 * Math.sin(b * 1.7 + f * 0.21)))); return v; })();
+function galLines() {
+  if ($('oNoSub').checked) return [];
+  let l = S.cues.length ? S.cues.map(c => c.text) : AL.parseLyrics($('lyrics').value).map(x => x.text); l = l.filter(Boolean);
+  const k = Math.max(0, Math.min(l.length - 4, Math.floor(l.length * 0.35))); l = l.slice(k, k + 4);
+  return l.length ? l : ['這裡會放你的歌詞', '唱到哪裡 亮到哪裡', '換一張封面 顏色也會跟著換', '喜歡哪一種 就點哪一種'];
+}
+const galKey = () => [galId(S.cover), galId(S.logo), songName(), $('artist').value.trim(), $('suffix').value.trim(), JSON.stringify(COL), GAL.tall, galLines().join('|')].join('¦');
+function galScene(id) {
+  const [W, H] = GAL.tall ? [1080, 1920] : [1920, 1080], cues = galLines().map((t, i) => ({ s: i * 2 + 0.2, e: i * 2 + 1.9, text: t, en: '' }));
+  return makeScene({ colors: colorsNow(), W, H, ...makeStyle(id, W, H, bgOpt()), style: id, title: songName(), artist: $('artist').value.trim(), cues, spec: GAL_SPEC, total: 60 });
+}
+const galFree = sc => { if (sc) for (const c of [sc.bg, sc.top, sc.art, sc.ring]) if (c?.width) c.width = c.height = 1; };   // 手機：馬上把記憶體還回去
+function galPaint(cv, sc, t, w) { const k = w / sc.W; if (cv.width !== w) { cv.width = w; cv.height = Math.round(sc.H * k); } const x = cv.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); sc.draw(x, t); }
+function galPick() { for (const b of $('stList').children) b.classList.toggle('on', b.dataset.id === $('style').value); $('stName').textContent = $('style').selectedOptions[0]?.text || ''; }
+let galT = 0;
+function galDirty() { clearTimeout(galT); galT = setTimeout(galRun, 400); }
+async function galRun() {
+  if (!GAL.seen || S.busy) return;
+  const key = galKey(), id = $('style').value, me = ++GAL.run; galPick();
+  try { await loadFonts(import.meta.url); } catch { }
+  if (me !== GAL.run || S.busy) return;
+  try {
+    if (!GAL.scene || GAL.sceneKey !== key + id) { galFree(GAL.scene); GAL.scene = null; GAL.scene = galScene(id); GAL.sceneKey = key + id; }
+    galPaint($('stBig'), GAL.scene, 2.9, GAL.tall ? 360 : 720);
+  } catch (e) { console.error(e); }
+  if (key === GAL.key) return;
+  $('stBig').parentElement.classList.toggle('tall', GAL.tall); $('stList').classList.toggle('tall', GAL.tall);
+  for (const b of $('stList').children) {
+    await new Promise(r => setTimeout(r, 40)); if (me !== GAL.run || S.busy) return;
+    let sc = null; try { sc = galScene(b.dataset.id); galPaint(b.querySelector('canvas'), sc, 2.9, GAL.tall ? 216 : 320); } catch (e) { console.error(e); } galFree(sc);
+  }
+  GAL.key = key;
+}
+for (const o of $('style').options) {
+  const b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('span'); b.type = 'button'; b.dataset.id = o.value; c.width = 16; c.height = 9; n.textContent = o.text; b.append(c, n);
+  b.onclick = () => { $('style').value = o.value; $('style').dispatchEvent(new Event('change')); galPick(); };
+  $('stList').append(b);
+}
+for (const [k, tall] of [['stH', false], ['stV', true]]) $(k).onclick = () => { GAL.tall = tall; galTab(); clearTimeout(galT); galRun(); };
+const galTab = () => { $('stH').classList.toggle('on', !GAL.tall); $('stV').classList.toggle('on', GAL.tall); };
+galTab(); galPick();
+$('lyrics').addEventListener('change', galDirty); $('oNoSub').addEventListener('change', galDirty);
+new IntersectionObserver(es => { GAL.seen = es[es.length - 1].isIntersecting; if (GAL.seen) galDirty(); }).observe($('stBox'));
+new IntersectionObserver(es => { GAL.big = es[es.length - 1].isIntersecting; }).observe($('stBig'));
+setInterval(() => {   // 選到的那一種會動
+  if (S.busy) { if (GAL.scene) { galFree(GAL.scene); GAL.scene = null; GAL.run++; } return; }
+  if (!GAL.big || document.hidden || !GAL.scene) return;
+  try { galPaint($('stBig'), GAL.scene, performance.now() / 1000 % 8, GAL.tall ? 360 : 720); } catch { }
+}, PHONE ? 120 : 66);
 function showEditor() {
   $('s3').hidden = $('sClip').hidden = false; relistenState(); if (!S.copy) setCopy(basicCopy(copyInfo(), S.cues, S.lines)); dirty = true; const tb = $('tbl').tBodies[0]; tb.replaceChildren(); rowsEl = []; onRow = -1;
   S.cues.forEach((c, i) => {
