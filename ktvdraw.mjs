@@ -1,85 +1,111 @@
-// KTV 畫面：封面在上、兩行大歌詞（左上右下輪流），逐字變色、前奏倒數
-import { FONT, canvas, drawLogo, accentOf, blurImg } from './draw.mjs?v=1.8';
-import { units, unitAt } from './ktvtime.mjs?v=1.8';
+// KTV 畫面（標準台灣 KTV 樣式）：滿版背景、最下面兩行圓體大字（上行靠左、下行靠右）、
+// 白字粗黑邊 → 唱過變深藍字白邊、開口前三個藍點倒數、片頭紅色歌名＋演唱／作詞／作曲
+import { canvas, drawLogo, accentOf } from './draw.mjs?v=1.9';
+import { units, unitAt } from './ktvtime.mjs?v=1.9';
 
-export const KTV_COLORS = { blue: ['#1f6bff', '#ffffff'], pink: ['#ff2f92', '#ffffff'], cover: null };
+const KF = '"MV Ktv","Microsoft JhengHei",sans-serif';
+export const KTV_COLORS = { blue: ['#1b22e6', '#ffffff'], pink: ['#e6148c', '#ffffff'], cover: null };
+let fontReady;
+export function loadKtvFont(base) {
+  return fontReady ||= (async () => { const f = new FontFace('MV Ktv', `url(${new URL('fonts/ChironGoRoundTC-KTV.woff2', base)})`, { weight: '800' }); await f.load(); (self.fonts || document.fonts).add(f); })()
+    .catch(() => { fontReady = null; throw new Error('KTV 字型下載失敗，請確認網路再試一次'); });
+}
 
-export function makeKtvBg(W, H, { cover, title, artist, logo, suffix }) {
-  const c = canvas(W, H), x = c.getContext('2d'), s = Math.max(W / cover.width, H / cover.height) * 1.1;
-  blurImg(x, cover, (W - cover.width * s) / 2, (H - cover.height * s) / 2, cover.width * s, cover.height * s, 22, 0.5);
-  const k = Math.min(W * 0.8 / cover.width, H * 0.54 / cover.height), w = cover.width * k, h = cover.height * k, X = (W - w) / 2, Y = H * 0.06 + (H * 0.54 - h) / 2;
-  x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 40; x.fillStyle = '#000'; x.beginPath(); x.roundRect(X, Y, w, h, 22); x.fill(); x.restore();
-  x.save(); x.beginPath(); x.roundRect(X, Y, w, h, 22); x.clip(); x.imageSmoothingQuality = 'high'; x.drawImage(cover, X, Y, w, h); x.restore();
-  const g = x.createLinearGradient(0, H * 0.55, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.62)'); x.fillStyle = g; x.fillRect(0, H * 0.55, W, H * 0.45);
-  const accent = accentOf(cover); if (logo) drawLogo(x, W, H, logo, suffix, accent);
-  return { bg: c, accent, title, artist };
+export function makeKtvBg(W, H, { cover, logo, suffix }) {
+  const c = canvas(4, 4); c.getContext('2d');
+  const accent = accentOf(cover), top = canvas(W, H), tx = top.getContext('2d'); if (logo) drawLogo(tx, W, H, logo, suffix, accent);
+  const k = Math.min(1, 1920 / Math.max(cover.width, cover.height)), art = canvas(cover.width * k, cover.height * k), x = art.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cover, 0, 0, art.width, art.height);
+  return { bg: c, accent, top, art };
+}
+
+/** 太長的句子在空格處拆成兩行（跟真的 KTV 一樣一行約 5～11 字） */
+function splitCue(c) {
+  const us = units(c.text), n = us.length; if (n !== c.ct.length) return [];
+  const one = [{ text: c.text.trim(), ct: c.ct }]; if (n <= 12) return one;
+  let best = -1, bd = 1e9;
+  for (let i = 2; i <= n - 2; i++) if (/\s/.test(c.text.slice(us[i - 1].at + us[i - 1].len, us[i].at)) && Math.abs(i - n / 2) < bd) { bd = Math.abs(i - n / 2); best = i; }
+  if (best < 0) {
+    if (n <= 15 || !/[㐀-鿿]/.test(c.text)) return one;
+    best = Math.ceil(n / 2);
+  }
+  const cut = us[best].at;
+  return [...splitCue({ text: c.text.slice(0, cut).trimEnd(), ct: c.ct.slice(0, best) }), ...splitCue({ text: c.text.slice(cut), ct: c.ct.slice(best) })];
 }
 
 export class KtvScene {
-  /** o: {W,H,bg,accent,cues,total,title,artist,color} */
+  /** o: {W,H,art,top,accent,cues,total,title,artist,lyricist,composer,color} */
   constructor(o) {
     Object.assign(this, o); this.cache = new Map();
-    this.cues = o.cues.filter(c => c.text && c.ct?.length).sort((a, b) => a.s - b.s);
+    this.q = o.cues.filter(c => c.text && c.ct?.length).sort((a, b) => a.s - b.s).flatMap(splitCue);
     this.sung = KTV_COLORS[o.color] || [`rgb(${o.accent})`, '#15151d'];
-    // 排版：每一段（中間空超過 6 秒算新的一段）從上面那行開始，兩行輪流
-    const q = this.cues, st = q.map(c => c.ct[0][0]), en = q.map(c => c.ct[c.ct.length - 1][1]); let g0 = 0;
-    this.rows = q.map((c, i) => {
-      const head = i === 0 || st[i] - en[i - 1] > 6; if (head) g0 = i;
-      return { i, g: g0, slot: (i - g0) % 2, s: st[i], e: en[i], head: i === g0 };
-    });
-    const R = this.rows;
+    // 排版：一段（中間空超過 6 秒算新的一段）從上面那行開始，兩行輪流
+    const q = this.q, st = q.map(c => c.ct[0][0]), en = q.map(c => c.ct[c.ct.length - 1][1]); let g0 = 0;
+    const R = this.rows = q.map((c, i) => { const head = i === 0 || st[i] - en[i - 1] > 6; if (head) g0 = i; return { i, g: g0, slot: (i - g0) % 2, s: st[i], e: en[i], head: i === g0 }; });
+    const nextG = R.map(r => R.findIndex(z => z.g > r.g));
     R.forEach((r, i) => {
-      const a = R[r.g], prevEnd = r.g ? R[r.g - 1].e : -9;
-      r.show = i - r.g < 2 ? Math.max(prevEnd + 1.2, a.s - 5) : Math.min(R[i - 2].e + 0.25, r.s - 0.25);
-      const start = i - r.g < 2 ? a.s : r.s; r.show = Math.max(0, Math.min(r.show, start - 0.3));
+      const a = R[r.g], prevEnd = r.g ? R[r.g - 1].e : -9, first = i - r.g < 2;
+      r.show = first ? Math.max(prevEnd + 1.5, a.s - 4.5) : Math.min(R[i - 2].e + 0.3, r.s - 0.3);   // 唱完一行，那一行就換成下一句
+      r.show = Math.max(0, Math.min(r.show, (first ? a.s : r.s) - 0.3));
     });
     R.forEach((r, i) => {
-      const n = R[i + 2] && R[i + 2].g === r.g ? R[i + 2].show : Infinity, k = R.findIndex(z => z.g > r.g);
-      r.hide = Math.min(n, r.e + 1.2, k >= 0 ? R[k].show : Infinity);
-      if (n === Infinity) r.hide = Math.max(r.hide, Math.min(r.e + 0.2, k >= 0 ? R[k].show : Infinity));
+      const z = R[i + 2], lim = nextG[i] >= 0 ? R[nextG[i]].show : Infinity;
+      if (z && z.g === r.g) { r.hide = z.show; return; }
+      const last = R[i + 1] && R[i + 1].g === r.g ? R[i + 1].e : r.e;   // 一段最後兩行，唱完一起消失
+      r.hide = Math.min(lim, last + 1.2);
     });
-    // 一段裡的最後兩行，前一行等後一行唱完一起消失比較好看
-    R.forEach((r, i) => { const z = R[i + 1]; if (z && z.g === r.g && !(R[i + 2] && R[i + 2].g === r.g)) r.hide = Math.max(r.hide, Math.min(z.e + 0.4, z.hide)); });
   }
   img(r) {
     let g = this.cache.get(r.i); if (g) return g;
-    const { W } = this, text = this.cues[r.i].text; let fs = 92; const m = canvas(4, 4).getContext('2d'), setF = (x, f) => { x.font = `${f}px ${FONT}`; x.letterSpacing = '4px'; };
-    setF(m, fs); let w = m.measureText(text).width; const max = W - 200; if (w > max) { fs *= max / w; setF(m, fs); w = m.measureText(text).width; }
-    const pad = 24, hh = Math.ceil(fs * 1.5 + pad * 2);
+    const { W, H } = this, text = this.q[r.i].text, m = canvas(4, 4).getContext('2d'); let fs = H * 0.1;
+    const setF = (x, f) => { x.font = `800 ${f}px ${KF}`; x.letterSpacing = `${(f * 0.05).toFixed(1)}px`; };
+    setF(m, fs); let w = m.measureText(text).width; const max = W * 0.88; if (w > max) { fs *= max / w; setF(m, fs); w = m.measureText(text).width; }
+    const pad = Math.ceil(fs * 0.2), hh = Math.ceil(fs * 1.34 + pad * 2);
     const paint = (fill, edge, lw) => {
       const k = canvas(w + pad * 2, hh), x = k.getContext('2d'); setF(x, fs); x.textBaseline = 'middle'; x.lineJoin = 'round';
-      x.save(); x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = 8; x.shadowOffsetX = x.shadowOffsetY = 3; x.strokeStyle = edge; x.lineWidth = lw; x.strokeText(text, pad, hh / 2); x.restore();
-      x.strokeStyle = x.fillStyle = fill; x.lineWidth = 3; x.strokeText(text, pad, hh / 2); x.fillText(text, pad, hh / 2); return k;
+      x.save(); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = fs * 0.04; x.shadowOffsetX = x.shadowOffsetY = fs * 0.025; x.strokeStyle = edge; x.lineWidth = lw; x.strokeText(text, pad, hh / 2); x.restore();
+      x.fillStyle = fill; x.fillText(text, pad, hh / 2); return k;
     };
-    // 每個字的左右邊界
-    const px = units(text).map(u => [m.measureText(text.slice(0, u.at)).width, m.measureText(text.slice(0, u.at + u.len)).width]);
-    g = { w: w + pad * 2, hh, pad, px, a: paint('#fff', 'rgba(0,0,0,.85)', 12), b: paint(this.sung[0], this.sung[1], 12) };
+    const px = units(text).map(u => [m.measureText(text.slice(0, u.at)).width, m.measureText(text.slice(0, u.at + u.len)).width]);   // 每個字的左右邊界
+    g = { w: w + pad * 2, hh, pad, px, fs, a: paint('#f7f7f2', '#000', fs * 0.17), b: paint(this.sung[0], this.sung[1], fs * 0.17) };
     if (this.cache.size > 10) this.cache.delete(this.cache.keys().next().value);
     this.cache.set(r.i, g); return g;
   }
-  titleW(x) { x.font = `64px ${FONT}`; return x.measureText(this.title).width; }
+  back(x, t) {   // 滿版背景慢慢移動，像 MV
+    const { W, H, art } = this, z = 1.1 + 0.05 * Math.sin(t * 0.07), s = Math.max(W / art.width, H / art.height) * z, w = art.width * s, h = art.height * s;
+    x.imageSmoothingQuality = 'high'; x.drawImage(art, (W - w) * (0.5 + 0.4 * Math.sin(t * 0.045)), (H - h) * (0.42 + 0.3 * Math.sin(t * 0.06 + 1)), w, h);
+  }
+  card(x, t, first) {
+    const { W, H } = this, end = Math.min(10, first - 0.3);
+    if (end < 2.2) {   // 前奏很短：歌名放左上角
+      if (t < 7) { x.globalAlpha = Math.max(0, Math.min(1, t / 0.5, (7 - t) / 0.5)); this.word(x, this.title, W * 0.06, H * 0.1, H * 0.085, '#e3241b', '#fff', 'left', W * 0.6); x.globalAlpha = 1; }
+      return;
+    }
+    const a = Math.max(0, Math.min(1, (t - 0.4) / 0.6, (end - t) / 0.6)); if (a <= 0) return;
+    x.globalAlpha = a; const rows = [['演唱', this.artist], ['作詞', this.lyricist], ['作曲', this.composer]].filter(r => r[1]);
+    this.word(x, this.title, W / 2, H * (rows.length ? 0.4 : 0.48), H * 0.15, '#e3241b', '#fff', 'center', W * 0.86);
+    const f = H * 0.082; x.font = `800 ${f}px ${KF}`; x.letterSpacing = '0px'; const ww = Math.max(0, ...rows.map(r => x.measureText(`${r[0]}：${r[1]}`).width)), L = Math.max(W * 0.06, (W - ww) / 2);
+    rows.forEach((r, i) => this.word(x, `${r[0]}：${r[1]}`, L, H * (0.915 - (rows.length - 1 - i) * 0.105), f, '#f7f7f2', '#000', 'left', W * 0.88)); x.globalAlpha = 1;
+  }
+  word(x, s, X, Y, f, fill, edge, al, max) {
+    x.textAlign = al; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.letterSpacing = '0px'; x.font = `800 ${f}px ${KF}`; const w = x.measureText(s).width; if (w > max) { f *= max / w; x.font = `800 ${f}px ${KF}`; }
+    x.strokeStyle = edge; x.lineWidth = f * 0.17; x.strokeText(s, X, Y); x.fillStyle = fill; x.fillText(s, X, Y);
+  }
   draw(x, t, fade = 1) {
-    const { W, H } = this; x.drawImage(this.bg, 0, 0, W, H);
-    const first = this.rows[0]?.show ?? 6, early = first < 2.8, tEnd = early ? 7 : first - 0.3, ta = Math.max(0, Math.min(1, t / 0.5, (tEnd - t) / 0.5));
-    x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
-    const txt = (s, X, Y, f, al) => { x.globalAlpha = al; x.font = `${f}px ${FONT}`; x.strokeStyle = 'rgba(0,0,0,.8)'; x.lineWidth = f * 0.12; x.strokeText(s, X, Y); x.fillStyle = '#fff'; x.fillText(s, X, Y); x.globalAlpha = 1; };
-    // 前奏很短：歌名改放左上角，才不會跟歌詞疊在一起
-    if (ta > 0 && early) { txt(this.title, W * 0.02 + this.titleW(x) / 2, H * 0.09, 64, ta); if (this.artist) { x.font = `40px ${FONT}`; txt('演唱：' + this.artist, W * 0.02 + x.measureText('演唱：' + this.artist).width / 2, H * 0.165, 40, ta); } }
-    else if (ta > 0) { txt(this.title, W / 2, H * 0.72, 110, ta); if (this.artist) txt('演唱：' + this.artist, W / 2, H * 0.85, 56, ta); }
+    const { W, H } = this; this.back(x, t);
+    this.card(x, t, this.rows[0]?.show ?? Math.min(12, this.total));
     for (const r of this.rows) {
       if (t < r.show || t >= r.hide) { if (r.show > t) break; continue; }
-      const g = this.img(r), X = r.slot ? W - 90 - g.w : 90, Y = H * (r.slot ? 0.87 : 0.71) - g.hh / 2, al = Math.max(0, Math.min(1, (t - r.show) / 0.2, (r.hide - t) / 0.15));
-      const ct = this.cues[r.i].ct, u = unitAt(ct, t), k = Math.floor(u); let p = 0;
+      const g = this.img(r), side = Math.max(W * 0.06 - g.pad, Math.min(W * 0.135 - g.pad, W - W * 0.06 + g.pad - g.w)), X = r.slot ? W - side - g.w : side, Y = H * (r.slot ? 0.925 : 0.795) - g.hh / 2;
+      const ct = this.q[r.i].ct, u = unitAt(ct, t), k = Math.floor(u); let p = 0;
       if (u >= ct.length) p = g.w; else if (u > 0) { const b = g.px[k]; p = g.pad + (b ? b[0] + (b[1] - b[0]) * (u - k) : 0); if (u === k && k > 0) p = g.pad + g.px[k - 1][1]; }
-      x.globalAlpha = al; x.drawImage(g.a, X, Y);
+      x.drawImage(g.a, X, Y);
       if (p > 0) { x.save(); x.beginPath(); x.rect(X, Y, p, g.hh); x.clip(); x.drawImage(g.b, X, Y); x.restore(); }
-      // 倒數圓點：一段開頭前 3 秒
-      if (r.head && t < r.s && r.s - r.show > 1.2) {
-        const left = Math.ceil(r.s - t);
-        for (let d = 0; d < Math.min(3, left); d++) { x.beginPath(); x.arc(X + 50 + d * 52, Y - 6, 16, 0, 7); x.fillStyle = this.sung[0]; x.strokeStyle = '#fff'; x.lineWidth = 5; x.fill(); x.stroke(); }
+      if (r.head && t < r.s && r.s - r.show > 1.2) {   // 倒數：還剩 3、2、1 秒
+        const left = Math.min(3, Math.ceil(r.s - t)), rad = H * 0.021;
+        for (let d = 0; d < left; d++) { const cx = X + g.pad + rad * 1.4 + d * rad * 2.9, cy = Y - rad * 0.2; for (const [k2, col] of [[1.22, '#000'], [1.12, '#fff'], [0.82, this.sung[0]]]) { x.beginPath(); x.arc(cx, cy, rad * k2, 0, 7); x.fillStyle = col; x.fill(); } }
       }
-      x.globalAlpha = 1;
     }
+    if (this.top) x.drawImage(this.top, 0, 0);
     if (fade < 1) { x.fillStyle = `rgba(0,0,0,${1 - fade})`; x.fillRect(0, 0, W, H); }
   }
 }

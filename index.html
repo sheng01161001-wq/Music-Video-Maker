@@ -7,7 +7,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#12141f">
-<link rel="stylesheet" href="style.css?v=1.8">
+<link rel="stylesheet" href="style.css?v=1.9">
 </head>
 <body>
 <header><h1>🎵 音樂影片產生器</h1><span id="ver"></span><label id="devBox">裝置 <select id="device"><option value="auto">自動</option><option value="pc">電腦</option><option value="phone">手機</option></select> <b id="devNow"></b></label><span class="sp"></span><button id="btnHelp" class="ghost">使用說明</button></header>
@@ -44,7 +44,9 @@
     <label id="styleBox" hidden>影片樣式 <select id="style"></select></label>
     <label><input type="checkbox" id="oKTV" checked> KTV 伴奏（去主唱、留和聲＋歌詞檔）</label>
     <label><input type="checkbox" id="oKTVV" checked> KTV 影片（橫式、配伴奏、逐字變色）</label>
-    <label>KTV 唱過的顏色 <select id="ktvColor"><option value="blue">藍色</option><option value="pink">桃紅</option><option value="cover">跟封面配色</option></select></label>
+    <label>KTV 唱過的顏色 <select id="ktvColor"><option value="blue">深藍（標準）</option><option value="pink">桃紅</option><option value="cover">跟封面配色</option></select></label>
+    <label>作詞 <input id="lyricist" class="sm" placeholder="KTV 片頭用"></label>
+    <label>作曲 <input id="composer" class="sm" placeholder="KTV 片頭用"></label>
     <label>去人聲 <select id="ktvMode"><option value="auto">自動</option><option value="high">高品質（要獨立顯示卡）</option><option value="lite">快速（手機、一般電腦）</option></select></label>
     <label><input type="checkbox" id="oLoud" checked> 音量拉到一般流行歌的響度</label>
     <label><input type="checkbox" id="oNoSub"> 純音樂，不要字幕</label>
@@ -95,11 +97,11 @@
     <li>做好後在最下面下載影片、字幕和文案。</li>
     <li>字幕有紅底的地方請聽一下，改好再按「產生影片」重做。</li>
   </ol>
-  <p>音檔、照片都在你自己電腦處理，不會上傳。做的時候請不要關掉這個網頁。KTV 伴奏會做出伴奏、單獨的主唱（練唱用）兩個 MP3 和 .lrc 歌詞檔，有獨立顯示卡用高品質，手機和一般電腦用快速；伴奏會留和聲，副歌可能殘留一點主唱。KTV 影片的歌詞是照主唱的聲音逐字變色，前奏和間奏後有倒數圓點。沒有獨立顯示卡的電腦聽歌會比較慢，可以改丟 CapCut 匯出的 .srt 字幕檔。</p>
-  <p class="hint">字型：Zen Kurenaido、清松手寫體2、Kaushan Script（皆為 SIL OFL 授權）。語音辨識：Whisper（transformers.js）。去人聲：Mel-Band RoFormer Karaoke（aufr33／viperx）、ONNX Runtime Web。MP3：lamejs（LGPL）。影片封裝：Mediabunny。</p>
+  <p>音檔、照片都在你自己電腦處理，不會上傳。做的時候請不要關掉這個網頁。KTV 伴奏會做出伴奏、單獨的主唱（練唱用）兩個 MP3 和 .lrc 歌詞檔，有獨立顯示卡用高品質，手機和一般電腦用快速；伴奏會留和聲，副歌可能殘留一點主唱。KTV 影片是標準 KTV 樣式：最下面兩行大字，照主唱的聲音逐字變色，前奏和間奏後有三個圓點倒數，片頭有歌名、演唱、作詞、作曲（沒填就不顯示）。沒有獨立顯示卡的電腦聽歌會比較慢，可以改丟 CapCut 匯出的 .srt 字幕檔。</p>
+  <p class="hint">字型：Zen Kurenaido、清松手寫體2、Kaushan Script、昭源環方 Chiron GoRound TC（皆為 SIL OFL 授權）。語音辨識：Whisper（transformers.js）。去人聲：Mel-Band RoFormer Karaoke（aufr33／viperx）、ONNX Runtime Web。MP3：lamejs（LGPL）。影片封裝：Mediabunny。</p>
   <form method="dialog"><button class="main">知道了</button></form>
 </dialog>
 <input id="logoFile" type="file" accept="image/*" hidden>
-<script type="module" src="app.mjs?v=1.8"></script>
+<script type="module" src="app.mjs?v=1.9"></script>
 </body>
 </html>
