@@ -1,6 +1,7 @@
 // 畫面：背景、標題、LOGO、頻譜圈、歌詞（預覽和出片共用，主程式與背景工作都能跑）
-import { NB, FPS } from './audio.mjs?v=1.2';
-const F = '"MV Zen","MV Jason","Microsoft JhengHei",sans-serif', EM = 0.69;   // EM：換算成跟原本影片一樣的字級
+import { NB, FPS } from './audio.mjs?v=1.3';
+import { units, unitAt } from './ktvtime.mjs?v=1.3';
+export const FONT = '"MV Zen","MV Jason","Microsoft JhengHei",sans-serif', EM = 0.69, F = FONT;   // EM：換算成跟原本影片一樣的字級
 
 let fontsReady;
 export function loadFonts(base) {
@@ -12,7 +13,7 @@ export function loadFonts(base) {
     }
   })().catch(() => { fontsReady = null; throw new Error('字型下載失敗，請確認網路再試一次'); });
 }
-const canvas = (w, h) => new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
+export const canvas = (w, h) => new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
 
 export function rgb2hsv(r, g, b) {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0;
@@ -108,6 +109,14 @@ function tintLogo(o, accent) {
   x.putImageData(im, 0, 0);
 }
 
+export function drawLogo(x, W, H, logo, suffix, accent) {
+  const lg = composeLogo(logo, suffix); if (!lg) return;
+  tintLogo(lg, accent);
+  const p = H > W, sc = Math.min(Math.min(W, H) * (p ? 0.36 : 0.22) / lg.width, H * (p ? 0.06 : 0.085) / lg.height), m = W * (p ? 0.05 : 0.03);
+  x.save(); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 12; x.shadowOffsetX = 3; x.shadowOffsetY = 4; x.imageSmoothingQuality = 'high';
+  x.drawImage(lg, W - m - lg.width * sc, p ? H * 0.075 : m, lg.width * sc, lg.height * sc); x.restore();
+}
+
 export function makeBg(W, H, { cover, title, artist, logo, suffix }) {
   const L = layout(W, H), { cx, cy, R } = L, c = canvas(W, H), x = c.getContext('2d');
   const s = Math.max(W / cover.width, H / cover.height) * 1.08, bw = cover.width * s, bh = cover.height * s;
@@ -129,15 +138,7 @@ export function makeBg(W, H, { cover, title, artist, logo, suffix }) {
   x.font = `${ts}px ${F}`;
   lines.forEach((l, n) => { const y = cy + R * (logo ? 0 : 0.06) + (n - (lines.length - 1) / 2) * ts * 1.12; x.strokeText(l, cx, y); x.fillText(l, cx, y); });
   const accent = accentOf(cover);
-  if (logo) {
-    const lg = composeLogo(logo, suffix);
-    if (lg) {
-      tintLogo(lg, accent);
-      const p = H > W, sc = Math.min(Math.min(W, H) * (p ? 0.36 : 0.22) / lg.width, H * (p ? 0.06 : 0.085) / lg.height), m = W * (p ? 0.05 : 0.03);
-      x.save(); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 12; x.shadowOffsetX = 3; x.shadowOffsetY = 4; x.imageSmoothingQuality = 'high';
-      x.drawImage(lg, W - m - lg.width * sc, p ? H * 0.075 : m, lg.width * sc, lg.height * sc); x.restore();
-    }
-  }
+  if (logo) drawLogo(x, W, H, logo, suffix, accent);
   return { bg: c, accent };
 }
 
@@ -149,6 +150,15 @@ function wrapEn(x, t, maxw) {
     if (cur && out.length < k - 1 && x.measureText(cur).width + x.measureText(q).width / 2 > target) { out.push(cur); cur = q; } else cur = nx;
   }
   if (cur) out.push(cur); return out;
+}
+
+/** 照逐字時間算「唱到第幾個字元」（不含空格） */
+function sungChars(q, t) {
+  const us = units(q.text), u = unitAt(q.ct, t + 0.05), k = Math.min(us.length, Math.floor(u)), cnt = s => [...s].filter(c => c.trim()).length;
+  if (us.length !== q.ct.length) return 0;
+  if (k >= us.length) return 1e4;
+  if (u <= 0) return 0;
+  return cnt(q.text.slice(0, us[k].at)) + cnt(q.text.substr(us[k].at, us[k].len)) * (u - k);
 }
 
 export class Scene {
@@ -207,7 +217,7 @@ export class Scene {
       const q = this.cues[i], s = q.s - 0.15; if (s > t) break; const e = this.end(i); if (t >= e) continue;
       const g = this.cueImg(i), al = Math.max(0, Math.min(1, (t - s) / 0.2, (e - t) / 0.2)), ly = (this.hasEn ? L.lyEn : L.ly), y = ly - g.hh / 2;
       x.globalAlpha = al; x.drawImage(g.white, 0, y);
-      let done = Math.max(0, t - s) / (Math.max(0.5, (q.e - q.s) * 0.92)) * g.tot;
+      let done = q.ct?.length ? sungChars(q, t) : Math.max(0, t - s) / (Math.max(0.5, (q.e - q.s) * 0.92)) * g.tot;
       g.rows.forEach((w, n) => {
         const k = Math.min(1, Math.max(0, done / Math.max(1, w.n))); done -= w.n; if (k <= 0) return;
         const X = (W - w.w) / 2, y0 = n ? 20 + g.lh * n : 0, y1 = n === g.rows.length - 1 ? g.hh : 20 + g.lh * (n + 1);

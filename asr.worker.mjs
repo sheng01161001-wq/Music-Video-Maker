@@ -1,7 +1,7 @@
 // 聽歌（背景工作）：Whisper 語音辨識，全部在自己電腦跑，音檔不會上傳
 import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 
-import { dir, nameOf, getFile, save, download } from './models.mjs?v=1.2';
+import { dir, nameOf, getFile, save, download } from './models.mjs?v=1.3';
 env.allowLocalModels = false; env.useBrowserCache = false;
 // 不能寫成頂層 await：會漏掉主程式第一個訊息
 const ready = (async () => {
@@ -31,7 +31,7 @@ async function prefetch(model, names) {
 }
 
 let pipe, calls = 0, total = 1, report = false;
-let onGpu = false;
+let onGpu = false, perChar = true;
 async function load(noGpu) {
   let gpu = null; try { gpu = noGpu ? null : await navigator.gpu?.requestAdapter(); if (gpu?.info?.isFallbackAdapter) gpu = null; } catch { }
   const files = {};
@@ -46,14 +46,19 @@ async function load(noGpu) {
     try { pipe = await make('onnx-community/whisper-large-v3-turbo_timestamped', 'webgpu', { encoder_model: d, decoder_model_merged: d }); onGpu = true; } catch (e) { console.warn('顯示卡模式失敗', e.message); }
   }
   if (!pipe) { postMessage({ slow: true }); pipe = await make('onnx-community/whisper-small_timestamped', 'wasm', { encoder_model: 'q8', decoder_model_merged: 'q8' }); }
+  const tok = pipe.tokenizer, cw = tok.combineTokensIntoWords.bind(tok);   // 預設會把整句中文黏成一塊，改成逐字
+  tok.combineTokensIntoWords = (t, l, ...r) => cw(t, perChar ? 'chinese' : l, ...r);
   const g = pipe.model.generate.bind(pipe.model);
   pipe.model.generate = async (...a) => { const r = await g(...a); calls++; if (report) postMessage({ asr: Math.min(1, calls / total) }); return r; };
 }
-const clean = (chunks, off = 0) => (chunks || []).filter(c => c.timestamp && c.timestamp[0] != null).map(c => ({ s: c.timestamp[0] + off, e: (c.timestamp[1] ?? c.timestamp[0] + 0.3) + off, text: c.text }));
+// 逐字拆的時候英文單字會被拆成幾塊，黏回一個單字
+const glue = list => { const out = []; for (const c of list) { const p = out[out.length - 1]; if (p && /[a-z0-9']$/i.test(p.text) && /^[a-z0-9']/i.test(c.text) && c.s - p.e < 0.5) { p.text += c.text; p.e = c.e; } else out.push(c); } return out; };
+const clean = (chunks, off = 0) => glue((chunks || []).filter(c => c.timestamp && c.timestamp[0] != null).map(c => ({ s: c.timestamp[0] + off, e: (c.timestamp[1] ?? c.timestamp[0] + 0.3) + off, text: c.text })));
 
 onmessage = async ({ data: m }) => {
   try {
     await ready; if (!pipe) await load();
+    perChar = m.lang === 'zh' || m.lang === 'ja';
     const opt = { language: m.lang, task: 'transcribe', return_timestamps: 'word' }, sec = m.y.length / 16000;
     opt.max_new_tokens = Math.ceil(Math.min(30, sec) * 8) + 20;   // 聽不清楚時會一直鬼打牆，限制長度
     if (m.long && sec > 29.5) { calls = 0; total = Math.ceil(Math.max(0, sec - 30) / 20) + 1; report = true; Object.assign(opt, { chunk_length_s: 30, stride_length_s: 5 }); } else report = false;

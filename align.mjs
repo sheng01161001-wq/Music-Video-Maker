@@ -100,7 +100,7 @@ export function align(heard, lines, total = Infinity) {
   }
   const durs = H.map(h => h.e - h.s).sort((a, b) => a - b);
   const avg = Math.min(0.45, Math.max(0.15, durs.length ? durs[durs.length >> 1] : 0.25));
-  const rows = lines.map(text => ({ text, s: null, e: null, ratio: 0, idx: [] }));
+  const rows = lines.map(text => ({ text, s: null, e: null, ratio: 0, idx: [], tk: null }));
   L.forEach((x, j) => rows[x.i].idx.push(j));
   for (const r of rows) {
     let pts = r.idx.filter(j => hit[j] >= 0);
@@ -113,6 +113,7 @@ export function align(heard, lines, total = Infinity) {
     }
     if (!pts.length) pts = r.idx.filter(j => soft[j] >= 0);
     if (!pts.length || (r.ratio === 0 && pts.length < 2)) { r.ratio = 0; continue; }
+    const keepSet = new Set(pts); r.tk = r.idx.map(j => keepSet.has(j) ? [H[hit[j] >= 0 ? hit[j] : soft[j]].s, H[hit[j] >= 0 ? hit[j] : soft[j]].e] : null);
     const at = j => H[hit[j] >= 0 ? hit[j] : soft[j]], a = pts[0], z = pts[pts.length - 1];
     r.s = Math.max(0, at(a).s - (a - r.idx[0]) * avg);
     r.e = at(z).e + (r.idx[r.idx.length - 1] - z) * avg;
@@ -120,7 +121,7 @@ export function align(heard, lines, total = Infinity) {
   // 時間一定要往後走；沒對到的整段，依字數塞進前後兩句之間
   let last = 0;
   for (const r of rows) if (r.s !== null) {
-    if (r.s < last - 1.5) { r.s = r.e = null; r.ratio = 0; }
+    if (r.s < last - 1.5) { r.s = r.e = r.tk = null; r.ratio = 0; }
     else { r.s = Math.max(r.s, last); r.e = Math.max(r.e, r.s + 0.4); last = r.s + 0.2; }
   }
   for (let i = 0; i < rows.length;) {
@@ -139,7 +140,7 @@ export function align(heard, lines, total = Infinity) {
     i = k;
   }
   for (let i = 0; i < rows.length - 1; i++) if (rows[i].e > rows[i + 1].s) rows[i].e = Math.max(rows[i].s + 0.3, rows[i + 1].s - 0.02);
-  return rows.map(r => ({ s: +r.s.toFixed(3), e: +Math.min(total, r.e).toFixed(3), text: r.text, ratio: r.ratio }));
+  return rows.map(r => ({ s: +r.s.toFixed(3), e: +Math.min(total, r.e).toFixed(3), text: r.text, ratio: r.ratio, tk: r.tk }));
 }
 
 /** 沒有歌詞時：把聽到的字切成一句一句 */
@@ -149,8 +150,8 @@ export function heardToLines(heard, lang = 'zh') {
   for (const h of heard) {
     const t = h.text.trim(); if (!t) continue;
     const gap = cur ? h.s - cur.e : 9, len = cur ? bare(cur.text).length : 0;
-    if (!cur || gap > 0.9 || len >= big || (len >= mid && gap > 0.35) || /[，。！？,.!?]$/.test(cur.text)) { cur = { s: h.s, e: h.e, text: t }; out.push(cur); }
-    else { cur.text += (spaced ? (/^\s/.test(h.text) ? ' ' : '') : /[a-z0-9]$/i.test(cur.text) && /^[a-z0-9]/i.test(t) ? ' ' : '') + t; cur.e = h.e; }
+    if (!cur || gap > 0.9 || len >= big || (len >= mid && gap > 0.35) || /[，。！？,.!?]$/.test(cur.text)) { cur = { s: h.s, e: h.e, text: t, tk: tokens(t).map((_, k, a) => [h.s + (h.e - h.s) * k / a.length, h.s + (h.e - h.s) * (k + 1) / a.length]) }; out.push(cur); }
+    else { cur.text += (spaced ? (/^\s/.test(h.text) ? ' ' : '') : /[a-z0-9]$/i.test(cur.text) && /^[a-z0-9]/i.test(t) ? ' ' : '') + t; cur.e = h.e; tokens(t).forEach((_, k, a) => cur.tk.push([h.s + (h.e - h.s) * k / a.length, h.s + (h.e - h.s) * (k + 1) / a.length])); }
   }
   return out.map(c => ({ ...c, text: conv(c.text).replace(/[，。,.、]+/g, ' ').replace(/\s+/g, ' ').trim(), ratio: 1 }))
     .filter(c => bare(c.text) && !/字幕志[愿願]者|字幕[组組]|李宗盛|訂閱|明鏡/.test(c.text));

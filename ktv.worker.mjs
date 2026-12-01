@@ -1,8 +1,8 @@
 // KTV 伴奏（背景工作）：去主唱、留和聲 → MP3。模型同 karaoke 資料夾的「和聲多」（Mel-Band RoFormer Karaoke，aufr33/viperx）
 import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.bundle.min.mjs';
-import { mp3 } from './mp3.mjs?v=1.2';
-import { getFile, download } from './models.mjs?v=1.2';
-import { lufs, limit } from './audio.mjs?v=1.2';
+import { mp3 } from './mp3.mjs?v=1.3';
+import { getFile, download } from './models.mjs?v=1.3';
+import { lufs, limit } from './audio.mjs?v=1.3';
 
 const REPOS = ['Acapellas', 'Project42'], SIZE = 460432035;
 const urlOf = r => `https://huggingface.co/${r}/mel-band-roformer-karaoke-webgpu/resolve/main/model_fp16.onnx`;
@@ -71,16 +71,25 @@ async function split(sess, L, R) {
   for (let i = 0; i < CHUNK; i++) w[i] = 0.001 + 0.5 - 0.5 * Math.cos(2 * Math.PI * (i + 0.5) / CHUNK);
   const cl = new Float32Array(CHUNK), cr = new Float32Array(CHUNK), ol = new Float32Array(CHUNK), or = new Float32Array(CHUNK), X = new Float32Array(FRAMES * BINS * 4);
   const total = Math.max(1, Math.ceil((n - CHUNK) / step) + 1);
+  let bad = 0;
   for (let c = 0; c < total; c++) {
-    const s = c * step; cl.fill(0); cr.fill(0); cl.set(L.subarray(s, s + CHUNK)); cr.set(R.subarray(s, s + CHUNK));
-    stft(cl, cr, X);
-    const inp = new ort.Tensor('float32', X, [1, FRAMES, BINS * 4]), res = await sess.run({ [sess.inputNames[0]]: inp }), out = res[sess.outputNames[0]];
-    istft(X, out.data, ol, or); out.dispose?.();
-    if (c === 0) { for (let i = 0; i < CHUNK; i += 97) if (!isFinite(ol[i])) throw new Error('顯示卡算出來的結果不對'); }
-    for (let i = 0, e = Math.min(CHUNK, n - s); i < e; i++) { vl[s + i] += ol[i] * w[i]; vr[s + i] += or[i] * w[i]; wt[s + i] += w[i]; }
+    const s = Math.max(0, Math.min(c * step, n - CHUNK));   // 最後一段往前靠，不補空白
+    let ok = false;
+    // 完全無聲的片段會讓半精度模型算壞（0 除以 0），加一點聽不到的底噪；還是壞就加大再試一次
+    for (const noise of [1e-4, 1e-3]) {
+      cl.fill(0); cr.fill(0); cl.set(L.subarray(s, s + CHUNK)); cr.set(R.subarray(s, s + CHUNK));
+      for (let i = 0; i < CHUNK; i++) { cl[i] += (Math.random() - 0.5) * noise; cr[i] += (Math.random() - 0.5) * noise; }
+      stft(cl, cr, X);
+      const inp = new ort.Tensor('float32', X, [1, FRAMES, BINS * 4]), res = await sess.run({ [sess.inputNames[0]]: inp }), out = res[sess.outputNames[0]], M = out.data;
+      ok = true; for (let i = 0; i < M.length; i += 31) if (!isFinite(M[i])) { ok = false; break; }
+      if (ok) { istft(X, M, ol, or); for (let i = 0; i < CHUNK; i++) if (!isFinite(ol[i]) || !isFinite(or[i])) { ok = false; break; } }
+      out.dispose?.(); if (ok) break;
+    }
+    if (ok) for (let i = 0, e = Math.min(CHUNK, n - s); i < e; i++) { vl[s + i] += ol[i] * w[i]; vr[s + i] += or[i] * w[i]; wt[s + i] += w[i]; }
+    else if (++bad > Math.max(1, total * 0.1)) throw new Error('顯示卡算出來的結果不對');
     postMessage({ p: (c + 1) / total });
   }
-  for (let i = 0; i < n; i++) { vl[i] /= wt[i]; vr[i] /= wt[i]; }
+  for (let i = 0; i < n; i++) if (wt[i] > 0) { vl[i] /= wt[i]; vr[i] /= wt[i]; }
   return [vl, vr];
 }
 
@@ -98,7 +107,9 @@ onmessage = async ({ data: { L, R } }) => {
     const l0 = lufs(bl, br), gain = 10 ** (Math.max(-20, Math.min(20, isFinite(l0) ? -14 - l0 : 0)) / 20);
     const [BL, BR] = limit(bl, br, gain), [VL, VR] = limit(vl, vr, gain);
     const back = mp3(BL, BR, p => postMessage({ p: p / 2, msg: '存成 MP3' })), lead = mp3(VL, VR, p => postMessage({ p: 0.5 + p / 2, msg: '存成 MP3' }));
-    const after = lufs(BL, BR);
-    postMessage({ done: { L: BL, R: BR, back, lead, lufs: after } }, [BL.buffer, BR.buffer]);
+    const after = lufs(BL, BR), mono = new Float32Array(L.length), rms = new Float32Array(Math.ceil(L.length / 441));
+    for (let i = 0; i < mono.length; i++) mono[i] = (vl[i] + vr[i]) / 2;
+    for (let f = 0; f < rms.length; f++) { let s = 0, n = 0; for (let i = f * 441 - 220; i < f * 441 + 661; i++) if (i >= 0 && i < mono.length) { s += mono[i] * mono[i]; n++; } rms[f] = Math.sqrt(s / Math.max(1, n)); }
+    postMessage({ done: { L: BL, R: BR, back, lead, lufs: after, mono, rms } }, [BL.buffer, BR.buffer, mono.buffer, rms.buffer]);
   } catch (e) { console.error(e); postMessage({ error: e.message || String(e) }); }
 };
