@@ -1,9 +1,9 @@
 // 出片（背景工作）：一格一格畫 → 壓成 MP4
-import { loadFonts, setFonts } from './draw.mjs?v=3.3';
-import { makeScene } from './styles.mjs?v=3.3';
-import { KtvScene, loadKtvFonts } from './ktvdraw.mjs?v=3.3';
-import { SR, FPS } from './audio.mjs?v=3.3';
-import { Output, Mp4OutputFormat, BufferTarget, StreamTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=3.3';
+import { loadFonts, setFonts } from './draw.mjs?v=3.4';
+import { makeScene } from './styles.mjs?v=3.4';
+import { KtvScene, loadKtvFonts } from './ktvdraw.mjs?v=3.4';
+import { SR, FPS } from './audio.mjs?v=3.4';
+import { Output, Mp4OutputFormat, BufferTarget, StreamTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=3.4';
 
 self.onmessage = async ({ data: o }) => {
   try {
@@ -21,6 +21,7 @@ self.onmessage = async ({ data: o }) => {
     out.addVideoTrack(vs, { frameRate: FPS }); out.addAudioTrack(as); await out.start();
     const n = Math.max(1, Math.floor(dur * FPS)), s0 = Math.round(start * SR), sn = Math.round(n / FPS * SR); let ap = 0;
     const K = L instanceof Int16Array ? 1 / 32767 : 1;
+    const vfade = t => fade ? Math.max(0, Math.min(1, (dur - t) / 1.5)) : 1;   // 畫面只在結尾淡出；開頭不能黑，第一格就是封面
     const env = t => fade ? Math.max(0, Math.min(1, t / 0.6, (dur - t) / 1.5)) : 1;
     const pushAudio = async until => {
       while (ap < sn && ap < until) {
@@ -33,7 +34,7 @@ self.onmessage = async ({ data: o }) => {
     for (let f = 0; f < n; f++) {
       const t = f / FPS;
       if (f % FPS === 0) { await pushAudio((t + 1) * SR); self.postMessage({ p: f / n }); }
-      sc.draw(x, start + t, env(t)); await vs.add(t, 1 / FPS);
+      sc.draw(x, start + t, vfade(t)); await vs.add(t, 1 / FPS);
     }
     await pushAudio(sn); vs.close(); as.close(); await out.finalize();
     // 封面：第 2 秒
