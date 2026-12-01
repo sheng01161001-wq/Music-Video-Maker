@@ -1,8 +1,9 @@
 // KTV 伴奏（背景工作）：去主唱、留和聲 → MP3。模型同 karaoke 資料夾的「和聲多」（Mel-Band RoFormer Karaoke，aufr33/viperx）
 import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.bundle.min.mjs';
-import { mp3 } from './mp3.mjs?v=1.3';
-import { getFile, download } from './models.mjs?v=1.3';
-import { lufs, limit } from './audio.mjs?v=1.3';
+import { mp3 } from './mp3.mjs?v=1.4';
+import { getFile, download } from './models.mjs?v=1.4';
+import { MDX, SHAPE, splitLite } from './mdx.mjs?v=1.4';
+import { lufs, limit, toI16 } from './audio.mjs?v=1.4';
 
 const REPOS = ['Acapellas', 'Project42'], SIZE = 460432035;
 const urlOf = r => `https://huggingface.co/${r}/mel-band-roformer-karaoke-webgpu/resolve/main/model_fp16.onnx`;
@@ -93,14 +94,48 @@ async function split(sess, L, R) {
   return [vl, vr];
 }
 
-onmessage = async ({ data: { L, R } }) => {
+async function high(L, R, ad) {
+  if (!ad?.features.has('shader-f16')) throw new Error('顯示卡不支援高品質');
+  const f = await model();
+  postMessage({ msg: '啟動去人聲，約一分鐘' });
+  const sess = await ort.InferenceSession.create(new Uint8Array(await f.arrayBuffer()), { executionProviders: ['webgpu'], graphOptimizationLevel: 'all' });
+  try { return await split(sess, L, R); } finally { await sess.release().catch(() => { }); }
+}
+async function liteModel() {
+  for (const u of MDX.urls) { const f = await getFile(u); if (f?.size === MDX.size) return new Uint8Array(await f.arrayBuffer()); }
+  let err;
+  for (const u of MDX.urls) {
+    try {
+      let b; try { await download(u); b = await (await getFile(u)).arrayBuffer(); } catch { postMessage({ msg: '下載去人聲模型（只有第一次）' }); const r = await fetch(u); if (!r.ok) throw new Error('下載失敗 ' + r.status); b = await r.arrayBuffer(); }
+      const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('');
+      if (h === MDX.sha) return new Uint8Array(b); err = new Error('檔案不對');
+    } catch (e) { err = e; }
+  }
+  throw new Error('去人聲模型下載失敗，請確認網路：' + err.message);
+}
+async function lite(L, R, ad) {
+  const b = await liteModel(), P = p => postMessage({ p, msg: '去主唱、留和聲（快速）' });
+  for (const ep of ad ? ['webgpu', 'wasm'] : ['wasm']) {
+    try {
+      if (ep === 'wasm') postMessage({ slow: true });
+      const sess = await ort.InferenceSession.create(b.slice(), { executionProviders: [ep] });
+      const run = async x => { const r = await sess.run({ [sess.inputNames[0]]: new ort.Tensor('float32', x, SHAPE) }), o = r[sess.outputNames[0]], d = o.data; o.dispose?.(); return d; };
+      let first = true;
+      const safe = async x => { const d = await run(x); if (first) { first = false; let s = 0; for (let i = 0; i < d.length; i += 101) s += d[i]; if (!isFinite(s)) throw new Error('顯示卡算出來的結果不對'); } return d; };
+      try { return await splitLite(safe, L, R, P, ep === 'wasm' ? 0.05 : 0.25); } finally { await sess.release().catch(() => { }); }
+    } catch (e) { if (ep === 'wasm') throw e; console.warn('改用處理器', e.message); }
+  }
+}
+
+onmessage = async ({ data: { L, R, mode } }) => {
   try {
-    const ad = await navigator.gpu?.requestAdapter().catch(() => null);
-    if (!ad || ad.info?.isFallbackAdapter || !ad.features.has('shader-f16')) throw new Error('這台電腦的顯示卡不支援去人聲');
-    const f = await model();
-    postMessage({ msg: '啟動去人聲，約一分鐘' });
-    const sess = await ort.InferenceSession.create(new Uint8Array(await f.arrayBuffer()), { executionProviders: ['webgpu'], graphOptimizationLevel: 'all' });
-    const [vl, vr] = await split(sess, L, R);
+    let ad = await navigator.gpu?.requestAdapter().catch(() => null); if (ad?.info?.isFallbackAdapter) ad = null;
+    // 自動：有獨立顯示卡（或蘋果電腦）用高品質，其他用快速；高品質跑不動就改快速
+    const strong = ad?.features.has('shader-f16') && /nvidia|amd|apple/i.test(ad.info?.vendor || '');
+    let q = mode === 'high' || (mode === 'auto' && strong) ? 'high' : 'lite', out;
+    if (q === 'high') try { out = await high(L, R, ad); } catch (e) { console.warn(e); postMessage({ fell: true }); return; }   // 顯示卡可能已經當掉，換一個乾淨的背景工作做快速版
+    if (!out) out = await lite(L, R, ad);
+    const [vl, vr] = out;
     // 伴奏 = 原曲 − 主唱；兩個用同樣的音量（伴奏約 -14，留空間給人唱）
     const bl = new Float32Array(L.length), br = new Float32Array(L.length);
     for (let i = 0; i < L.length; i++) { bl[i] = L[i] - vl[i]; br[i] = R[i] - vr[i]; }
@@ -110,6 +145,7 @@ onmessage = async ({ data: { L, R } }) => {
     const after = lufs(BL, BR), mono = new Float32Array(L.length), rms = new Float32Array(Math.ceil(L.length / 441));
     for (let i = 0; i < mono.length; i++) mono[i] = (vl[i] + vr[i]) / 2;
     for (let f = 0; f < rms.length; f++) { let s = 0, n = 0; for (let i = f * 441 - 220; i < f * 441 + 661; i++) if (i >= 0 && i < mono.length) { s += mono[i] * mono[i]; n++; } rms[f] = Math.sqrt(s / Math.max(1, n)); }
-    postMessage({ done: { L: BL, R: BR, back, lead, lufs: after, mono, rms } }, [BL.buffer, BR.buffer, mono.buffer, rms.buffer]);
+    const iL = toI16(BL), iR = toI16(BR);
+    postMessage({ done: { L: iL, R: iR, back, lead, lufs: after, mono, rms, q } }, [iL.buffer, iR.buffer, mono.buffer, rms.buffer]);
   } catch (e) { console.error(e); postMessage({ error: e.message || String(e) }); }
 };

@@ -1,6 +1,6 @@
 // 畫面：背景、標題、LOGO、頻譜圈、歌詞（預覽和出片共用，主程式與背景工作都能跑）
-import { NB, FPS } from './audio.mjs?v=1.3';
-import { units, unitAt } from './ktvtime.mjs?v=1.3';
+import { NB, FPS } from './audio.mjs?v=1.4';
+import { units, unitAt } from './ktvtime.mjs?v=1.4';
 export const FONT = '"MV Zen","MV Jason","Microsoft JhengHei",sans-serif', EM = 0.69, F = FONT;   // EM：換算成跟原本影片一樣的字級
 
 let fontsReady;
@@ -15,6 +15,13 @@ export function loadFonts(base) {
 }
 export const canvas = (w, h) => new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
 
+/** 模糊＋壓暗畫圖；瀏覽器沒有濾鏡（蘋果）就用縮小再放大代替 */
+export function blurImg(x, img, X, Y, w, h, blur, bright) {
+  if ('filter' in x) { x.filter = `blur(${blur}px) brightness(${bright})`; x.drawImage(img, X, Y, w, h); x.filter = 'none'; return; }
+  let s = canvas(w / 2, h / 2), g = s.getContext('2d'); g.drawImage(img, 0, 0, s.width, s.height);
+  for (let k = 2; k < blur; k *= 2) { const t = canvas(s.width / 2, s.height / 2), q = t.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(s, 0, 0, t.width, t.height); s = t; }
+  x.imageSmoothingQuality = 'high'; x.drawImage(s, X, Y, w, h); x.fillStyle = `rgba(0,0,0,${1 - bright})`; x.fillRect(X, Y, w, h);
+}
 export function rgb2hsv(r, g, b) {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0;
   if (d) { h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; }
@@ -120,7 +127,7 @@ export function drawLogo(x, W, H, logo, suffix, accent) {
 export function makeBg(W, H, { cover, title, artist, logo, suffix }) {
   const L = layout(W, H), { cx, cy, R } = L, c = canvas(W, H), x = c.getContext('2d');
   const s = Math.max(W / cover.width, H / cover.height) * 1.08, bw = cover.width * s, bh = cover.height * s;
-  x.filter = `blur(${L.blur}px) brightness(.5)`; x.drawImage(cover, (W - bw) / 2, (H - bh) / 2, bw, bh); x.filter = 'none';
+  blurImg(x, cover, (W - bw) / 2, (H - bh) / 2, bw, bh, L.blur, 0.5);
   // 四周暗角＋下方壓暗
   x.save(); x.translate(W / 2, H / 2); x.scale(W / 2, H / 2);
   const v = x.createRadialGradient(0, 0, 0, 0, 0, 1.42);
@@ -211,7 +218,8 @@ export class Scene {
       const q = v[i < NB ? i : NB * 2 - 1 - i], a = -Math.PI / 2 + (i + 0.5) / NB * Math.PI, r0 = rr + 10, r1 = r0 + 4 + q * L.bar, co = Math.cos(a), si = Math.sin(a);
       r.strokeStyle = `rgba(${tint},${(140 + 115 * q) / 255})`; r.beginPath(); r.moveTo(c + r0 * co, c + r0 * si); r.lineTo(c + r1 * co, c + r1 * si); r.stroke();
     }
-    x.filter = 'blur(6px)'; x.drawImage(this.ring, L.cx - c, L.cy - c); x.filter = 'none'; x.drawImage(this.ring, L.cx - c, L.cy - c);
+    if ('filter' in x) { x.filter = 'blur(6px)'; x.drawImage(this.ring, L.cx - c, L.cy - c); x.filter = 'none'; }
+    x.drawImage(this.ring, L.cx - c, L.cy - c);
     // 歌詞
     for (let i = 0; i < this.cues.length; i++) {
       const q = this.cues[i], s = q.s - 0.15; if (s > t) break; const e = this.end(i); if (t >= e) continue;

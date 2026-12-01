@@ -1,12 +1,12 @@
 // KTV 畫面：封面在上、兩行大歌詞（左上右下輪流），逐字變色、前奏倒數
-import { FONT, canvas, drawLogo, accentOf } from './draw.mjs?v=1.3';
-import { units, unitAt } from './ktvtime.mjs?v=1.3';
+import { FONT, canvas, drawLogo, accentOf, blurImg } from './draw.mjs?v=1.4';
+import { units, unitAt } from './ktvtime.mjs?v=1.4';
 
 export const KTV_COLORS = { blue: ['#1f6bff', '#ffffff'], pink: ['#ff2f92', '#ffffff'], cover: null };
 
 export function makeKtvBg(W, H, { cover, title, artist, logo, suffix }) {
   const c = canvas(W, H), x = c.getContext('2d'), s = Math.max(W / cover.width, H / cover.height) * 1.1;
-  x.filter = 'blur(22px) brightness(.5)'; x.drawImage(cover, (W - cover.width * s) / 2, (H - cover.height * s) / 2, cover.width * s, cover.height * s); x.filter = 'none';
+  blurImg(x, cover, (W - cover.width * s) / 2, (H - cover.height * s) / 2, cover.width * s, cover.height * s, 22, 0.5);
   const k = Math.min(W * 0.8 / cover.width, H * 0.54 / cover.height), w = cover.width * k, h = cover.height * k, X = (W - w) / 2, Y = H * 0.06 + (H * 0.54 - h) / 2;
   x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 40; x.fillStyle = '#000'; x.beginPath(); x.roundRect(X, Y, w, h, 22); x.fill(); x.restore();
   x.save(); x.beginPath(); x.roundRect(X, Y, w, h, 22); x.clip(); x.imageSmoothingQuality = 'high'; x.drawImage(cover, X, Y, w, h); x.restore();

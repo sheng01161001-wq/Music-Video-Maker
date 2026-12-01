@@ -1,8 +1,8 @@
 // 出片（背景工作）：一格一格畫 → 壓成 MP4
-import { Scene, loadFonts } from './draw.mjs?v=1.3';
-import { KtvScene } from './ktvdraw.mjs?v=1.3';
-import { SR, FPS } from './audio.mjs?v=1.3';
-import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=1.3';
+import { Scene, loadFonts } from './draw.mjs?v=1.4';
+import { KtvScene } from './ktvdraw.mjs?v=1.4';
+import { SR, FPS } from './audio.mjs?v=1.4';
+import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=1.4';
 
 self.onmessage = async ({ data: o }) => {
   try {
@@ -12,15 +12,16 @@ self.onmessage = async ({ data: o }) => {
     if (!(await canEncodeVideo('avc', { width: W, height: H, bitrate: 5e6 }))) throw new Error('這個瀏覽器不能壓 H.264 影片，請改用電腦版 Chrome 或 Edge');
     const acodec = (await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SR, bitrate: 192000 })) ? 'aac' : 'opus';
     const out = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
-    const vs = new CanvasSource(cv, { codec: 'avc', bitrate: 5e6, keyFrameInterval: 4, latencyMode: 'quality' });
+    const vs = new CanvasSource(cv, { codec: 'avc', bitrate: o.bitrate || 5e6, keyFrameInterval: 4, latencyMode: 'quality' });
     const as = new AudioSampleSource({ codec: acodec, bitrate: 192000 });
     out.addVideoTrack(vs, { frameRate: FPS }); out.addAudioTrack(as); await out.start();
     const n = Math.max(1, Math.floor(dur * FPS)), s0 = Math.round(start * SR), sn = Math.round(n / FPS * SR); let ap = 0;
+    const K = L instanceof Int16Array ? 1 / 32767 : 1;
     const env = t => fade ? Math.max(0, Math.min(1, t / 0.6, (dur - t) / 1.5)) : 1;
     const pushAudio = async until => {
       while (ap < sn && ap < until) {
         const len = Math.min(SR, sn - ap), d = new Float32Array(len * 2);
-        for (let i = 0; i < len; i++) { const k = s0 + ap + i, g = env((ap + i) / SR); d[i] = (L[k] || 0) * g; d[len + i] = (R[k] || 0) * g; }
+        for (let i = 0; i < len; i++) { const k = s0 + ap + i, g = env((ap + i) / SR) * K; d[i] = (L[k] || 0) * g; d[len + i] = (R[k] || 0) * g; }
         const smp = new AudioSample({ data: d, format: 'f32-planar', numberOfChannels: 2, sampleRate: SR, timestamp: ap / SR });
         await as.add(smp); smp.close(); ap += len;
       }

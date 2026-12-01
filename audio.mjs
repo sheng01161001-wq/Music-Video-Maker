@@ -3,7 +3,7 @@ export const SR = 44100, FPS = 30;
 
 // 瀏覽器不能直接讀的（部分 MP4、MOV、MKV），把裡面的聲音一段一段拆出來
 async function demux(file) {
-  const { Input, ALL_FORMATS, BlobSource, AudioBufferSink } = await import('./lib/mediabunny.min.mjs?v=1.3');
+  const { Input, ALL_FORMATS, BlobSource, AudioBufferSink } = await import('./lib/mediabunny.min.mjs?v=1.4');
   const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
   try {
     const tr = await inp.getPrimaryAudioTrack(); if (!tr) throw new Error('這個檔案裡沒有聲音');
@@ -43,6 +43,8 @@ export function wavBlob(L, R) {
   return new Blob([h.buffer, d], { type: 'audio/wav' });
 }
 
+/** 省記憶體：出片用的聲音存成 16 位元 */
+export function toI16(a) { const o = new Int16Array(a.length); for (let i = 0; i < a.length; i++) o[i] = Math.max(-32768, Math.min(32767, Math.round(a[i] * 32767))); return o; }
 export function toMono(L, R) {
   const y = new Float32Array(L.length);
   for (let i = 0; i < y.length; i++) y[i] = (L[i] + R[i]) / 2;
