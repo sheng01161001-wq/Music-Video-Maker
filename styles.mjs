@@ -1,6 +1,6 @@
 // 影片樣式。on：有沒有放進選單（先給使用者看預覽，挑了才打開）
-import { NB, FPS } from './audio.mjs?v=1.7';
-import { Scene, FONT, canvas, makeBg, drawLogo, accentOf, blurImg, rgb2hsv, hsv2rgb } from './draw.mjs?v=1.7';
+import { NB, FPS } from './audio.mjs?v=1.8';
+import { Scene, FONT, canvas, makeBg, drawLogo, accentOf, blurImg, rgb2hsv, hsv2rgb } from './draw.mjs?v=1.8';
 
 export const STYLES = [
   { id: 'ring', name: '頻譜圈（原本的）', on: true },
@@ -31,7 +31,7 @@ export function makeStyle(id, W, H, o) {
   else if (id === 'type') { x.fillStyle = rgba(deep(accent, 0.12, 0.5), 1); x.fillRect(0, 0, W, H); }
   else { x.fillStyle = '#000'; x.fillRect(0, 0, W, H); }
   // 上層固定的東西（LOGO）另外放一張，會動的底圖才不會蓋掉
-  const top = canvas(W, H); if (o.logo) drawLogo(top.getContext('2d'), W, H, o.logo, o.suffix, accent);
+  const top = canvas(W, H), tx = top.getContext('2d'); if (o.logo) drawLogo(tx, W, H, o.logo, o.suffix, accent);
   const k = Math.min(1, 1400 / Math.max(o.cover.width, o.cover.height)), art = canvas(o.cover.width * k, o.cover.height * k), ax = art.getContext('2d'); ax.imageSmoothingQuality = 'high'; ax.drawImage(o.cover, 0, 0, art.width, art.height);
   return { bg: c, accent, top, art, hasLogo: !!o.logo };
 }

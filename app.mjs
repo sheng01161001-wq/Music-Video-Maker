@@ -1,13 +1,13 @@
 // 音樂影片產生器：主流程
-import * as AU from './audio.mjs?v=1.7';
-import * as AL from './align.mjs?v=1.7';
-import { autoCover, loadFonts } from './draw.mjs?v=1.7';
-import { fillCt, retime } from './ktvtime.mjs?v=1.7';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=1.7';
-import { KtvScene, makeKtvBg } from './ktvdraw.mjs?v=1.7';
-import { writeCopy, translate, basicCopy } from './copy.mjs?v=1.7';
+import * as AU from './audio.mjs?v=1.8';
+import * as AL from './align.mjs?v=1.8';
+import { autoCover, loadFonts } from './draw.mjs?v=1.8';
+import { fillCt, retime } from './ktvtime.mjs?v=1.8';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=1.8';
+import { KtvScene, makeKtvBg } from './ktvdraw.mjs?v=1.8';
+import { writeCopy, translate, basicCopy } from './copy.mjs?v=1.8';
 
-const VERSION = '1.7';
+const VERSION = '1.8';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -96,7 +96,7 @@ async function take(list) {
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=1.7');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=1.8');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) { const b = new Blob([im.data], { type: im.mimeType }); S.cover = await bmp(b); S.coverUrl = URL.createObjectURL(b); }
     inp.dispose?.();
