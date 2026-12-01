@@ -1,6 +1,6 @@
 // 影片樣式。on：有沒有放進選單（先給使用者看預覽，挑了才打開）
-import { NB, FPS } from './audio.mjs?v=2.1';
-import { Scene, FONT, canvas, makeBg, drawLogo, accentOf, blurImg, rgb2hsv, hsv2rgb, edgeOf, darkEdge } from './draw.mjs?v=2.1';
+import { NB, FPS } from './audio.mjs?v=2.2';
+import { Scene, FONT, canvas, makeBg, drawLogo, accentOf, blurImg, rgb2hsv, hsv2rgb, edgeOf, darkEdge } from './draw.mjs?v=2.2';
 
 export const STYLES = [
   { id: 'ring', name: '頻譜圈（原本的）', on: true },

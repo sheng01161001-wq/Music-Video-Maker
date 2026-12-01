@@ -7,7 +7,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#12141f">
-<link rel="stylesheet" href="style.css?v=2.1">
+<link rel="stylesheet" href="style.css?v=2.2">
 </head>
 <body>
 <header><h1>🎵 音樂影片產生器</h1><span id="ver"></span><label id="devBox">裝置 <select id="device"><option value="auto">自動</option><option value="pc">電腦</option><option value="phone">手機</option></select> <b id="devNow"></b></label><span class="sp"></span><button id="btnHelp" class="ghost">使用說明</button></header>
@@ -59,7 +59,7 @@
     <div class="cols"><b>歌詞影片</b><label>歌名 <input type="color" id="c_lt"></label><label>歌詞（還沒唱） <input type="color" id="c_lu"></label><label>歌詞（唱過） <input type="color" id="c_ls"></label><label><input type="checkbox" id="c_lAuto"> 唱過的跟封面配色</label></div>
     <div class="row"><button type="button" id="btnColReset" class="ghost">全部恢復預設</button><span class="hint">字的外框會自動配黑或白。字幕做好後在預覽馬上看得到。</span></div>
   </details>
-  <details><summary>看 KTV 字體的樣子</summary><img id="fontPv" src="fonts/preview.png?v=2.1" alt="KTV 字體預覽" loading="lazy"><p class="hint">「歌名字體」包含演唱、作詞、作曲。字幕做好後按「看 KTV」，換字體會馬上看到。</p></details>
+  <details><summary>看 KTV 字體的樣子</summary><img id="fontPv" src="fonts/preview.png?v=2.2" alt="KTV 字體預覽" loading="lazy"><p class="hint">「歌名字體」包含演唱、作詞、作曲。字幕做好後按「看 KTV」，換字體會馬上看到。</p></details>
   <details><summary>自動翻英文、寫文案（要 Gemini 免費金鑰，不填也能做影片）</summary>
     <p class="hint">到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> 按「Create API key」，把那串字貼在這裡。金鑰只存在你這台電腦的瀏覽器；用的時候只會把歌名和歌詞傳給 Google。</p>
     <label>Gemini 金鑰<input id="gkey" type="password" autocomplete="off"></label>
@@ -78,7 +78,6 @@
       <audio id="au" controls></audio>
       <div class="row"><button id="pvYT" class="ghost">看橫式</button><button id="pvDY" class="ghost">看直式</button><button id="pvK" class="ghost">看 KTV</button><button id="btnTap">⌨ 邊聽邊按空白鍵對時間</button></div>
       <p class="hint" id="tapHint" hidden></p>
-      <div id="clipBox"><h3>✂ 剪輯段落</h3><div id="clips"></div><div class="row"><button id="btnClip" class="ghost">＋ 加一段</button><button id="btnClipAuto" class="ghost">換回自動副歌</button></div></div>
     </div>
     <div class="tblwrap">
       <p class="hint">紅底＝程式沒把握，請聽一下。▶ 從這句播；🕘 把這句開始時間改成現在播放的位置。改完再按下面的「重新產生影片」。</p>
@@ -87,6 +86,14 @@
     </div>
   </div>
   <div class="row"><button id="btnRender" class="main">🎬 產生影片</button></div>
+</section>
+
+<section class="card" id="sClip" hidden>
+  <h2>✂ <span id="clipTitle">剪輯段落</span></h2>
+  <p class="hint">想剪哪一段都可以，不只副歌：在波形上拖一下就選好，也可以選句子或打時間。「✂ 剪這段」只做這一段，不會整套重跑。</p>
+  <div id="clips"></div>
+  <div class="row"><button id="btnClip">＋ 再加一段</button><button id="btnClipRun" class="main">✂ 全部剪出來</button><button id="btnClipAuto" class="ghost">換回自動副歌</button></div>
+  <div id="clipProg" class="hint"></div>
 </section>
 
 <section class="card" id="s4" hidden>
@@ -110,6 +117,6 @@
   <form method="dialog"><button class="main">知道了</button></form>
 </dialog>
 <input id="logoFile" type="file" accept="image/*" hidden>
-<script type="module" src="app.mjs?v=2.1"></script>
+<script type="module" src="app.mjs?v=2.2"></script>
 </body>
 </html>
