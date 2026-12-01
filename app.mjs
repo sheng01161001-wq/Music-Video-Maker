@@ -1,12 +1,12 @@
 // 音樂影片產生器：主流程
-import * as AU from './audio.mjs?v=1.4';
-import * as AL from './align.mjs?v=1.4';
-import { Scene, makeBg, autoCover, loadFonts } from './draw.mjs?v=1.4';
-import { fillCt, retime } from './ktvtime.mjs?v=1.4';
-import { KtvScene, makeKtvBg } from './ktvdraw.mjs?v=1.4';
-import { writeCopy, translate, basicCopy } from './copy.mjs?v=1.4';
+import * as AU from './audio.mjs?v=1.5';
+import * as AL from './align.mjs?v=1.5';
+import { Scene, makeBg, autoCover, loadFonts } from './draw.mjs?v=1.5';
+import { fillCt, retime } from './ktvtime.mjs?v=1.5';
+import { KtvScene, makeKtvBg } from './ktvdraw.mjs?v=1.5';
+import { writeCopy, translate, basicCopy } from './copy.mjs?v=1.5';
 
-const VERSION = '1.4';
+const VERSION = '1.5';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, pvTall: false, tap: -1, autoEn: '' };
@@ -86,7 +86,7 @@ async function take(list) {
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=1.4');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=1.5');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) { const b = new Blob([im.data], { type: im.mimeType }); S.cover = await bmp(b); S.coverUrl = URL.createObjectURL(b); }
     inp.dispose?.();
@@ -118,7 +118,7 @@ function asrAsk(y, opt) {
     };
     asr.onerror = e => { const m = new Error('語音辨識開不起來，請確認網路正常再試一次' + (e.message ? `（${e.message}）` : '')); asr?.jobs.forEach(j => j.no(m)); killAsr(); };
   }
-  return new Promise((ok, no) => { const id = ++seq; asr.jobs.set(id, { ok, no }); const c = y.slice(); asr.postMessage({ id, y: c, lang: $('lang').value, lite: LITE, ...opt }, [c.buffer]); });
+  return new Promise((ok, no) => { const id = ++seq; asr.jobs.set(id, { ok, no }); const c = y.slice(); asr.postMessage({ id, y: c, lang: $('lang').value, lite: LITE, nogpu: S.nogpu, ...opt }, [c.buffer]); });
 }
 function killAsr() { if (asr) { asr.terminate(); asr.jobs.forEach(j => j.no(new Stop('已停止'))); asr = null; } }
 
@@ -265,7 +265,7 @@ function ktvOnce(force) {
       else prog(d.msg || '去主唱、留和聲', d.p ?? 0);
     };
     w.onerror = e => { end(); no(new Error('去人聲程式開不起來，請確認網路 ' + (e.message || ''))); };
-    w.postMessage({ L: S.audio.L, R: S.audio.R, mode: force || (LITE && $('ktvMode').value === 'auto' ? 'lite' : $('ktvMode').value) });
+    w.postMessage({ L: S.audio.L, R: S.audio.R, mode: force || (LITE && $('ktvMode').value === 'auto' ? 'lite' : $('ktvMode').value), nogpu: S.nogpu });
   });
 }
 async function makeVideos() {
@@ -303,7 +303,7 @@ async function run(fn) {
   if (S.busy) return; S.busy = true; S.stop = false; let lock = null; stopTap();
   const btns = ['btnGo', 'btnSub', 'btnRender', 'btnRelisten'].map($); btns.forEach(b => b.disabled = true); $('btnStop').hidden = false;
   try { lock = await navigator.wakeLock?.request('screen'); } catch { }
-  try { await S.tables; S.partial = false; S.ktvBad = ''; await fn(); prog(S.partial ? '做完了，但有一項沒做成，看下面紅字' : '全部完成 🎉', 1); }
+  try { await S.tables; await S.gpuP; S.partial = false; S.ktvBad = ''; await fn(); prog(S.partial ? '做完了，但有一項沒做成，看下面紅字' : '全部完成 🎉', 1); }
   catch (e) { if (e instanceof Stop) prog('已停止', 0); else { console.error(e); log(zh(e), true); prog('沒有做完，原因看下面紅字', 0); } }
   finally { killAsr(); S.busy = false; btns.forEach(b => b.disabled = !S.file); $('btnStop').hidden = true; lock?.release?.().catch(() => { }); }
 }
@@ -412,6 +412,23 @@ $('btnSaveAll').onclick = async () => {
 };
 
 // ---------- 開場 ----------
+// 有沒有圖形加速？沒有的話：教怎麼開，並改用多核心處理器
+S.gpuP = (async () => {
+  let a = null; if (!/[?&]nogpu=1/.test(location.search)) try { a = await navigator.gpu?.requestAdapter(); } catch { }
+  S.nogpu = !a || !!a.info?.isFallbackAdapter || /swiftshader|warp|basic render/i.test([a.info?.vendor, a.info?.architecture, a.info?.description].join(' '));
+  if (!S.nogpu) { try { for (const r of await navigator.serviceWorker?.getRegistrations() || []) if (r.active?.scriptURL === new URL('sw.js', import.meta.url).href) await r.unregister(); } catch { } return; }
+  if (!PHONE) {
+    const edge = /Edg\//.test(navigator.userAgent), d = document.createElement('section'); d.className = 'card bad';
+    d.innerHTML = `<b>這個瀏覽器的「圖形加速」沒開，做得出來但會慢很多。</b><br>打開方法：網址列輸入 <b>${edge ? 'edge' : 'chrome'}://settings/system</b> → 打開「在可用時使用圖形加速」→ 按「重新啟動」，再回到這裡。${edge ? '' : '<br>或是直接改用 Edge 打開這個網頁。'}`;
+    $('warn').after(d);
+  }
+  if (!crossOriginIsolated && 'serviceWorker' in navigator && isSecureContext) (async () => {   // 不擋主流程
+    try {
+      await navigator.serviceWorker.register(new URL('sw.js', import.meta.url)); await navigator.serviceWorker.ready;
+      if (!sessionStorage.getItem('mv.coi') && !S.file && !S.busy && !$('lyrics').value) { sessionStorage.setItem('mv.coi', '1'); location.reload(); }
+    } catch { }
+  })();
+})();
 (async () => {
   const bad = []; if (!('VideoEncoder' in window) || !('OffscreenCanvas' in window)) bad.push('這個瀏覽器不能做影片，請用電腦版 Chrome 或 Edge 打開。');
   if (PHONE) bad.push('手機可以做，但比電腦慢、去人聲用快速版；做的時候螢幕要開著，不要切到別的 App。一次少勾幾種比較不會當掉。');

@@ -1,7 +1,8 @@
 // 聽歌（背景工作）：Whisper 語音辨識，全部在自己電腦跑，音檔不會上傳
 import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 
-import { dir, nameOf, getFile, save, download } from './models.mjs?v=1.4';
+import { dir, nameOf, getFile, save, download } from './models.mjs?v=1.5';
+if (self.crossOriginIsolated && env.backends?.onnx?.wasm) env.backends.onnx.wasm.numThreads = Math.max(1, Math.min(8, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
 env.allowLocalModels = false; env.useBrowserCache = false;
 // 不能寫成頂層 await：會漏掉主程式第一個訊息
 const ready = (async () => {
@@ -61,7 +62,7 @@ const clean = (chunks, off = 0) => glue((chunks || []).filter(c => c.timestamp &
 
 onmessage = async ({ data: m }) => {
   try {
-    await ready; if (!pipe) await load(false, m.lite);
+    await ready; if (!pipe) await load(!!m.nogpu, m.lite);
     perChar = m.lang === 'zh' || m.lang === 'ja';
     const opt = { language: m.lang, task: 'transcribe', return_timestamps: 'word' }, sec = m.y.length / 16000;
     opt.max_new_tokens = Math.ceil(Math.min(30, sec) * 8) + 20;   // 聽不清楚時會一直鬼打牆，限制長度

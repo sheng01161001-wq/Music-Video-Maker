@@ -3,7 +3,7 @@ export const SR = 44100, FPS = 30;
 
 // 瀏覽器不能直接讀的（部分 MP4、MOV、MKV），把裡面的聲音一段一段拆出來
 async function demux(file) {
-  const { Input, ALL_FORMATS, BlobSource, AudioBufferSink } = await import('./lib/mediabunny.min.mjs?v=1.4');
+  const { Input, ALL_FORMATS, BlobSource, AudioBufferSink } = await import('./lib/mediabunny.min.mjs?v=1.5');
   const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
   try {
     const tr = await inp.getPrimaryAudioTrack(); if (!tr) throw new Error('這個檔案裡沒有聲音');

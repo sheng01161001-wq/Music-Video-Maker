@@ -1,9 +1,9 @@
 // KTV 伴奏（背景工作）：去主唱、留和聲 → MP3。模型同 karaoke 資料夾的「和聲多」（Mel-Band RoFormer Karaoke，aufr33/viperx）
 import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.bundle.min.mjs';
-import { mp3 } from './mp3.mjs?v=1.4';
-import { getFile, download } from './models.mjs?v=1.4';
-import { MDX, SHAPE, splitLite } from './mdx.mjs?v=1.4';
-import { lufs, limit, toI16 } from './audio.mjs?v=1.4';
+import { mp3 } from './mp3.mjs?v=1.5';
+import { getFile, download } from './models.mjs?v=1.5';
+import { MDX, SHAPE, splitLite } from './mdx.mjs?v=1.5';
+import { lufs, limit, toI16 } from './audio.mjs?v=1.5';
 
 const REPOS = ['Acapellas', 'Project42'], SIZE = 460432035;
 const urlOf = r => `https://huggingface.co/${r}/mel-band-roformer-karaoke-webgpu/resolve/main/model_fp16.onnx`;
@@ -127,9 +127,10 @@ async function lite(L, R, ad) {
   }
 }
 
-onmessage = async ({ data: { L, R, mode } }) => {
+if (self.crossOriginIsolated) ort.env.wasm.numThreads = Math.max(1, Math.min(8, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
+onmessage = async ({ data: { L, R, mode, nogpu } }) => {
   try {
-    let ad = await navigator.gpu?.requestAdapter().catch(() => null); if (ad?.info?.isFallbackAdapter) ad = null;
+    let ad = nogpu ? null : await navigator.gpu?.requestAdapter().catch(() => null); if (ad?.info?.isFallbackAdapter) ad = null;
     // 自動：有獨立顯示卡（或蘋果電腦）用高品質，其他用快速；高品質跑不動就改快速
     const strong = ad?.features.has('shader-f16') && /nvidia|amd|apple/i.test(ad.info?.vendor || '');
     let q = mode === 'high' || (mode === 'auto' && strong) ? 'high' : 'lite', out;
