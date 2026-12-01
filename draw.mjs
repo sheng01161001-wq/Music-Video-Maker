@@ -1,6 +1,6 @@
 // 畫面：背景、標題、LOGO、頻譜圈、歌詞（預覽和出片共用，主程式與背景工作都能跑）
-import { NB, FPS } from './audio.mjs?v=2.8';
-import { units, unitAt } from './ktvtime.mjs?v=2.8';
+import { NB, FPS } from './audio.mjs?v=2.9';
+import { units, unitAt } from './ktvtime.mjs?v=2.9';
 export const FONT = '"MV Zen","MV Jason","Microsoft JhengHei",sans-serif', EM = 0.69, F = FONT;   // EM：換算成跟原本影片一樣的字級
 
 let fontsReady;
@@ -213,7 +213,7 @@ export class Scene {
     if (c.en) {
       const f = L.en * EM * 1.06; mk.font = `${f}px ${F}`; mk.letterSpacing = '1px'; const ls = wrapEn(mk, c.en, W * (p ? 0.88 : 0.7));
       en = canvas(W, ls.length * f * 1.35 + 12); const x = en.getContext('2d'); x.font = mk.font; x.letterSpacing = '1px'; x.textAlign = 'center'; x.textBaseline = 'top'; x.lineJoin = 'round';
-      ls.forEach((t, n) => { const y = 4 + n * f * 1.35; x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowOffsetX = x.shadowOffsetY = 2; x.shadowBlur = 3; x.strokeStyle = 'rgba(0,0,0,.55)'; x.lineWidth = 3; x.strokeText(t, W / 2, y); x.restore(); x.fillStyle = 'rgba(255,255,255,.9)'; x.fillText(t, W / 2, y); });
+      ls.forEach((t, n) => { const y = 4 + n * f * 1.35; x.save(); x.shadowColor = this.cE ? edgeOf(this.cE, 0.6) : 'rgba(0,0,0,.6)'; x.shadowOffsetX = x.shadowOffsetY = 2; x.shadowBlur = 3; x.strokeStyle = this.cE ? edgeOf(this.cE, 0.7) : 'rgba(0,0,0,.55)'; x.lineWidth = 3; x.strokeText(t, W / 2, y); x.restore(); x.fillStyle = this.cE || 'rgba(255,255,255,.9)'; x.fillText(t, W / 2, y); });
     }
     g = { white: paint(this.cU), col: paint(this.cS), rows, hh, lh, en, tot: rows.reduce((a, r) => a + r.n, 0) || 1 };
     if (this.cache.size > 12) this.cache.delete(this.cache.keys().next().value);

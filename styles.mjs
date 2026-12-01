@@ -1,6 +1,8 @@
 // 影片樣式。on：有沒有放進選單（先給使用者看預覽，挑了才打開）
-import { NB, FPS } from './audio.mjs?v=2.8';
-import { Scene, FONT, canvas, makeBg, drawLogo, accentOf, blurImg, rgb2hsv, hsv2rgb, edgeOf, darkEdge } from './draw.mjs?v=2.8';
+import { NB } from './audio.mjs?v=2.9';
+import { Scene, FONT, canvas, makeBg, drawLogo, accentOf, blurImg, edgeOf, darkEdge } from './draw.mjs?v=2.9';
+import { Base, rgba, coverFit, shade, deep, fitText } from './stylebase.mjs?v=2.9';
+import { STYLES2, CLS2, back2 } from './styles2.mjs?v=2.9';
 
 export const STYLES = [
   { id: 'ring', name: '頻譜圈（原本的）', on: true },
@@ -12,12 +14,8 @@ export const STYLES = [
   { id: 'type', name: '大字跳動', on: true },
   { id: 'film', name: '電影感', on: true },
   { id: 'vhs', name: '復古錄影帶', on: true },
+  ...STYLES2,
 ];
-const rgba = (c, a) => `rgba(${c.map(Math.round)},${a})`;
-const coverFit = (x, img, X, Y, w, h) => { const s = Math.max(w / img.width, h / img.height), a = w / s, b = h / s; x.drawImage(img, (img.width - a) / 2, (img.height - b) / 2, a, b, X, Y, w, h); };
-const shade = (x, W, H, top, bot) => { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgba(0,0,0,${top})`); g.addColorStop(0.45, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${bot})`); x.fillStyle = g; x.fillRect(0, 0, W, H); };
-const deep = (acc, v, s = 0.6) => { const [h] = rgb2hsv(...acc.map(c => c / 255)); return hsv2rgb(h, s, v).map(c => c * 255); };
-function fitText(x, text, size, max) { x.font = `${size}px ${FONT}`; const w = x.measureText(text).width; if (w > max) { size *= max / w; x.font = `${size}px ${FONT}`; } return size; }
 
 /** 主程式先畫好固定的底圖，背景工作只畫會動的 */
 export function makeStyle(id, W, H, o) {
@@ -29,6 +27,7 @@ export function makeStyle(id, W, H, o) {
   else if (id === 'scroll') { const a = deep(accent, 0.34), b = deep(accent, 0.1), g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, rgba(a, 1)); g.addColorStop(1, rgba(b, 1)); x.fillStyle = g; x.fillRect(0, 0, W, H); }
   else if (id === 'stars') { const a = deep(accent, 0.26, 0.75), b = deep(accent, 0.04, 0.8), g = x.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, Math.max(W, H) * 0.75); g.addColorStop(0, rgba(a, 1)); g.addColorStop(1, rgba(b, 1)); x.fillStyle = g; x.fillRect(0, 0, W, H); }
   else if (id === 'type') { x.fillStyle = rgba(deep(accent, 0.12, 0.5), 1); x.fillRect(0, 0, W, H); }
+  else if (CLS2[id]) back2(id, x, W, H, o, accent);
   else { x.fillStyle = '#000'; x.fillRect(0, 0, W, H); }
   // 上層固定的東西（LOGO）另外放一張，會動的底圖才不會蓋掉
   const top = canvas(W, H), tx = top.getContext('2d'); if (o.logo) drawLogo(tx, W, H, o.logo, o.suffix, accent);
@@ -36,28 +35,10 @@ export function makeStyle(id, W, H, o) {
   return { bg: c, accent, top, art, hasLogo: !!o.logo };
 }
 
-class Base extends Scene {
-  constructor(o) { super(o); this.p = o.H > o.W; this.setup(); }
-  setup() { }
-  bands(t) { const f = Math.min(this.spec.length / NB - 1, Math.max(0, Math.floor(t * FPS))) * NB; return this.spec.subarray(f, f + NB); }
-  bass(t) { const v = this.bands(t); let m = 0; for (let i = 0; i < 6; i++) m += v[i] / 6; return m || 0; }
-  title2(x, X, Y, size, max, align = 'center') {
-    x.textAlign = align; x.textBaseline = 'middle'; x.fillStyle = this.cT; const s = fitText(x, this.title, size, max); darkEdge(x, this.title, X, Y, s); x.fillText(this.title, X, Y);
-    if (this.artist) { x.globalAlpha *= 0.75; const f2 = fitText(x, this.artist, size * 0.5, max); darkEdge(x, this.artist, X, Y + s, f2); x.fillText(this.artist, X, Y + s); x.globalAlpha /= 0.75; }
-  }
-  draw(x, t, fade = 1) {
-    x.drawImage(this.bg, 0, 0, this.W, this.H); x.save(); this.scene(x, t); x.restore();
-    if (this.lyrics !== false) this.drawLyrics(x, t);
-    this.over?.(x, t); if (this.top) x.drawImage(this.top, 0, 0);
-    if (fade < 1) { x.fillStyle = `rgba(0,0,0,${1 - fade})`; x.fillRect(0, 0, this.W, this.H); }
-  }
-  roundArt(x, X, Y, s, r) { x.save(); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 40; x.shadowOffsetY = 14; x.fillStyle = '#111'; x.beginPath(); x.roundRect(X, Y, s, s, r); x.fill(); x.restore(); x.save(); x.beginPath(); x.roundRect(X, Y, s, s, r); x.clip(); coverFit(x, this.art, X, Y, s, s); x.restore(); }
-}
-
 class Vinyl extends Base {
   setup() {
     const { W, H, p } = this; this.R = p ? 400 : 330; this.cx = W / 2 - (p ? 0 : 60); this.cy = p ? H * 0.45 : H * 0.4; this.lyY = p ? H * 0.79 : H * 0.86;
-    const R = this.R, d = canvas(R * 2, R * 2), x = d.getContext('2d'); x.translate(R, R);
+    const R = this.R, d = this.mk(R * 2, R * 2), x = d.getContext('2d'); x.translate(R, R);
     const g = x.createRadialGradient(0, 0, R * 0.2, 0, 0, R); g.addColorStop(0, '#1b1b1f'); g.addColorStop(0.7, '#0c0c0f'); g.addColorStop(1, '#1d1d22'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, R, 0, 7); x.fill();
     for (let r = R * 0.5; r < R * 0.97; r += 5) { x.strokeStyle = `rgba(255,255,255,${0.025 + 0.03 * Math.abs(Math.sin(r))})`; x.lineWidth = 1.4; x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); }
     x.save(); x.beginPath(); x.arc(0, 0, R * 0.46, 0, 7); x.clip(); coverFit(x, this.art, -R * 0.46, -R * 0.46, R * 0.92, R * 0.92); x.restore();
@@ -164,7 +145,7 @@ class Film extends Base {
   }
 }
 class Vhs extends Base {
-  setup() { this.lyY = this.p ? this.H * 0.74 : this.H * 0.8; const { W, H } = this, c = canvas(W, H), x = c.getContext('2d'); x.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < H; y += 4) x.fillRect(0, y, W, 1.6); const g = x.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.55); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.7)'); x.fillStyle = g; x.fillRect(0, 0, W, H); this.lines2 = c; }
+  setup() { this.lyY = this.p ? this.H * 0.74 : this.H * 0.8; const { W, H } = this, c = this.mk(W, H), x = c.getContext('2d'); x.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < H; y += 4) x.fillRect(0, y, W, 1.6); const g = x.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.55); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.7)'); x.fillStyle = g; x.fillRect(0, 0, W, H); this.lines2 = c; }
   scene(x, t) {
     const { W, H, p } = this, j = Math.sin(t * 31) * 2 + this.bass(t) * 8; x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
     x.globalAlpha = 0.92; coverFit(x, this.art, -10, 0, W + 20, H); x.globalCompositeOperation = 'screen'; x.globalAlpha = 0.28; x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip(); coverFit(x, this.art, -10 + j + 7, 0, W + 20, H); x.restore(); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
@@ -176,5 +157,5 @@ class Vhs extends Base {
   }
   over(x) { x.drawImage(this.lines2, 0, 0); }
 }
-const CLS = { vinyl: Vinyl, player: Player, scroll: Scroll, bars: Bars, stars: Stars, type: Type, film: Film, vhs: Vhs };
+const CLS = { vinyl: Vinyl, player: Player, scroll: Scroll, bars: Bars, stars: Stars, type: Type, film: Film, vhs: Vhs, ...CLS2 };
 export const makeScene = o => new (CLS[o.style] || Scene)(o);

@@ -1,14 +1,14 @@
 // SONOVIA 聲音與視界（音樂影片產生器）：主流程
-import * as AU from './audio.mjs?v=2.8';
-import * as AL from './align.mjs?v=2.8';
-import { autoCover, loadFonts } from './draw.mjs?v=2.8';
-import { fillCt, retime } from './ktvtime.mjs?v=2.8';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=2.8';
-import { KtvScene, makeKtvBg, KTV_FONTS, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=2.8';
-import { startBg } from './bg.mjs?v=2.8';
-import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=2.8';
+import * as AU from './audio.mjs?v=2.9';
+import * as AL from './align.mjs?v=2.9';
+import { autoCover, loadFonts } from './draw.mjs?v=2.9';
+import { fillCt, retime } from './ktvtime.mjs?v=2.9';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=2.9';
+import { KtvScene, makeKtvBg, KTV_FONTS, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=2.9';
+import { startBg } from './bg.mjs?v=2.9';
+import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=2.9';
 
-const VERSION = '2.8';
+const VERSION = '2.9';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, copyEd: {}, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -175,7 +175,7 @@ async function take(list) {
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=2.8');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=2.9');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) { const b = new Blob([im.data], { type: im.mimeType }); S.cover = await bmp(b); S.coverUrl = URL.createObjectURL(b); }
     inp.dispose?.();
@@ -516,7 +516,7 @@ function galScene(id) {
   const [W, H] = GAL.tall ? [1080, 1920] : [1920, 1080], cues = galLines().map((t, i) => ({ s: i * 2 + 0.2, e: i * 2 + 1.9, text: t, en: '' }));
   return makeScene({ colors: colorsNow(), W, H, ...makeStyle(id, W, H, bgOpt()), style: id, title: songName(), artist: $('artist').value.trim(), cues, spec: GAL_SPEC, total: 60 });
 }
-const galFree = sc => { if (sc) for (const c of [sc.bg, sc.top, sc.art, sc.ring]) if (c?.width) c.width = c.height = 1; };   // 手機：馬上把記憶體還回去
+const galFree = sc => { if (sc) for (const c of [sc.bg, sc.top, sc.art, sc.ring, ...(sc.own || [])]) if (c?.width) c.width = c.height = 1; };   // 手機：馬上把記憶體還回去
 function galPaint(cv, sc, t, w) { const k = w / sc.W; if (cv.width !== w) { cv.width = w; cv.height = Math.round(sc.H * k); } const x = cv.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); sc.draw(x, t); }
 function galPick() { for (const b of $('stList').children) b.classList.toggle('on', b.dataset.id === $('style').value); $('stName').textContent = $('style').selectedOptions[0]?.text || ''; }
 let galT = 0;
