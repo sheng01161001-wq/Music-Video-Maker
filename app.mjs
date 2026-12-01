@@ -1,17 +1,17 @@
 // SONOVIA 聲音與視界（音樂影片產生器）：主流程
-import * as AU from './audio.mjs?v=2.5';
-import * as AL from './align.mjs?v=2.5';
-import { autoCover, loadFonts } from './draw.mjs?v=2.5';
-import { fillCt, retime } from './ktvtime.mjs?v=2.5';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=2.5';
-import { KtvScene, makeKtvBg, KTV_FONTS, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=2.5';
-import { startBg } from './bg.mjs?v=2.5';
-import { writeCopy, translate, basicCopy } from './copy.mjs?v=2.5';
+import * as AU from './audio.mjs?v=2.6';
+import * as AL from './align.mjs?v=2.6';
+import { autoCover, loadFonts } from './draw.mjs?v=2.6';
+import { fillCt, retime } from './ktvtime.mjs?v=2.6';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=2.6';
+import { KtvScene, makeKtvBg, KTV_FONTS, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=2.6';
+import { startBg } from './bg.mjs?v=2.6';
+import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=2.6';
 
-const VERSION = '2.5';
+const VERSION = '2.6';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
-const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, clips: null, pvTall: false, tap: -1, autoEn: '' };
+const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, copyEd: {}, clips: null, pvTall: false, tap: -1, autoEn: '' };
 window.S = S;
 
 // ---------- 小工具 ----------
@@ -48,7 +48,7 @@ $('btnLogoX').onclick = () => setLogo(null);   // 沒放就沒有；上次的留
 $('btnLogoOld').onclick = async () => { try { const b = await kv('readonly', s => s.get('logo')); if (b) await setLogo(b); } catch { } };
 const oldLogo = async () => { let b = null; try { b = await kv('readonly', s => s.get('logo')); } catch { } $('btnLogoOld').hidden = !b || !!S.logo; };
 for (const k of ['artist', 'suffix', 'gkey', 'lang', 'ktvMode', 'clipMode', 'style', 'lyricist', 'composer', 'ktvTF', 'ktvLF']) { const v = LS.getItem('mv.' + k); if (v != null) $(k).value = v; $(k).addEventListener('change', () => { LS.setItem('mv.' + k, $(k).value); pvDirty(); }); }
-for (const k of ['oYT', 'oDY', 'oCH', 'oKTV', 'oKTVV', 'oLoud']) { const v = LS.getItem('mv.' + k); if (v != null) $(k).checked = v === '1'; $(k).addEventListener('change', () => LS.setItem('mv.' + k, $(k).checked ? '1' : '0')); }
+for (const k of ['oYT', 'oDY', 'oCH', 'oKTV', 'oKTVV', 'oLoud', 'oAI']) { const v = LS.getItem('mv.' + k); if (v != null) $(k).checked = v === '1'; $(k).addEventListener('change', () => LS.setItem('mv.' + k, $(k).checked ? '1' : '0')); }
 $('english').addEventListener('change', () => { if (S.cues.length && !S.busy) { english(); showEditor(); edited(); } });
 $('ktvMode').addEventListener('change', () => { S.ktv = null; });
 $('title').addEventListener('input', () => pvDirty());
@@ -103,8 +103,8 @@ async function take(list) {
   const fs = [...list], a = fs.find(f => isAudio(f) && !/\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name)) || fs.find(isAudio);
   if (a) {   // 換新歌：上一首的東西全部清掉（LOGO 也是，沒放就沒有）
     if (S.logo && S.file) setLogo(null);
-    Object.assign(S, { file: a, audio: null, spec: null, cues: [], lines: [], cover: null, srt: null, copy: null, clips: null, clipsMine: false, ktv: null, ktvBad: '', autoEn: '', heard: null, usedLy: '' });
-    $('title').value = a.name.replace(/\.[^.]+$/, ''); $('lyrics').value = $('english').value = ''; $('s3').hidden = $('sClip').hidden = true; clipPlace(false); $('log').replaceChildren(); clearOuts(); stopTap(); $('au').pause(); $('au').removeAttribute('src');
+    Object.assign(S, { file: a, audio: null, spec: null, cues: [], lines: [], cover: null, srt: null, copy: null, clips: null, clipsMine: false, ktv: null, ktvBad: '', autoEn: '', heard: null, usedLy: '', copyEd: {} });
+    $('title').value = a.name.replace(/\.[^.]+$/, ''); $('lyrics').value = $('english').value = ''; $('s3').hidden = $('sClip').hidden = $('sCopy').hidden = true; relistenState(); clipPlace(false); $('log').replaceChildren(); clearOuts(); stopTap(); $('au').pause(); $('au').removeAttribute('src');
   }
   for (const f of fs) {
     if (f === a) continue;
@@ -121,7 +121,7 @@ async function take(list) {
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=2.5');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=2.6');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) { const b = new Blob([im.data], { type: im.mimeType }); S.cover = await bmp(b); S.coverUrl = URL.createObjectURL(b); }
     inp.dispose?.();
@@ -220,7 +220,7 @@ async function subtitles(force) {
   if ($('oNoSub').checked) { S.cues = []; S.heard = null; return; }
   const texts = S.lines.map(l => l.text);
   let old = null; try { old = JSON.parse(LS.getItem(subKey())); } catch { }
-  if (!force && !S.srt && old?.cues?.length && old.ly === $('lyrics').value && (old.lang || 'zh') === $('lang').value) { S.usedLy = old.ly; S.cues = old.cues; S.chorus = old.chorus; S.clips = old.clips || null; S.clipsMine = !!old.clips; log(`用上次做好的字幕（${S.cues.length} 句）；要重聽按「重新聽一次」`); if (wantKtv() && !old.cues.some(c => c.ct)) log('這是舊版做的字幕，KTV 逐字只能平均分；按「重新聽一次」會準很多', true); english(); return; }
+  if (!force && !S.srt && old?.cues?.length && old.ly === $('lyrics').value && (old.lang || 'zh') === $('lang').value) { S.usedLy = old.ly; S.cues = old.cues; S.chorus = old.chorus; S.clips = old.clips || null; S.clipsMine = !!old.clips; log(`用上次做好的字幕（${S.cues.length} 句）。覺得不準就按→`); $('log').lastChild.append(relistenBtn()); relistenState(); if (wantKtv() && !old.cues.some(c => c.ct)) log('這是舊版做的字幕，KTV 逐字只能平均分；按「🔁 重新聽一次」會準很多', true); english(); return; }
   let cues;
   if (S.srt && !force) {
     const h = AL.parseSrt(S.srt); if (!h.length) throw new Error('這個 srt 字幕檔裡沒有內容');
@@ -243,16 +243,59 @@ async function subtitles(force) {
 function english() { if ($('english').value.trim()) { S.cues.forEach(c => c.en = ''); log(`英文翻譯對到 ${AL.attachEnglish(S.cues, $('english').value)}／${S.cues.length} 句`); } }
 const who = () => songName() + '|' + $('artist').value.trim() + '|' + S.usedLy;
 async function ai() {
-  const key = $('gkey').value.trim(), info = { title: songName(), artist: $('artist').value.trim() };
+  const key = $('gkey').value.trim(), info = copyInfo();
   if (key && S.cues.length) {
     try {
       if ($('lang').value !== 'en' && !S.cues.some(c => c.en)) { prog('翻成英文'); const en = await translate(key, info, S.cues.map(c => c.text)); check(); S.cues.forEach((c, i) => c.en = en[i] || ''); $('english').value = S.cues.map(c => `${c.text} | ${c.en}`).join('\n'); log('英文翻好了'); saveCues(); }
     } catch (e) { if (e instanceof Stop) throw e; log('翻英文失敗，這次不放英文：' + zh(e), true); }
     check();
-    try { prog('寫文案'); S.copy = { ...await writeCopy(key, info, S.cues, S.lines), who: who() }; check(); log('文案寫好了'); return; } catch (e) { if (e instanceof Stop) throw e; log('寫文案失敗，改用基本版：' + zh(e), true); }
+    try { prog('寫文案'); const c = await writeCopy(key, info, S.cues, S.lines); check(); setCopy(c); log('文案寫好了'); return; } catch (e) { if (e instanceof Stop) throw e; log('寫文案失敗，改用基本版：' + zh(e), true); }
   }
-  S.copy = basicCopy(info, S.cues, S.lines);
+  setCopy(basicCopy(info, S.cues, S.lines));
 }
+// ---------- 文案與標籤 ----------
+const copyInfo = () => ({ title: songName(), artist: $('artist').value.trim(), lyricist: $('lyricist').value.trim(), composer: $('composer').value.trim(), lang: $('lang').value, ai: $('oAI').checked });
+const FIELDS = ['title', 'desc', 'hash', 'tags', 'dy', 'dyTags'];
+function setCopy(c, keep) {   // 自己改過的欄位留著（同一首歌、同一份歌詞）
+  if (S.copy && (keep || S.copy.who === who())) { for (const k of FIELDS) if (S.copyEd[k]) c.f[k] = S.copy.f[k]; } else S.copyEd = {};
+  S.copy = { ...c, who: who() };
+  for (const k of FIELDS) $('f_' + k).value = c.f[k];
+  copyCount(); copyFiles(); $('sCopy').hidden = false;
+  $('copyMsg').textContent = c.ai ? 'Gemini 依歌詞寫的' : '基本版（程式依歌詞猜主題）' + ($('gkey').value.trim() ? '' : '；填 Gemini 免費金鑰會寫得更貼');
+}
+const refreshCopy = () => { if (!S.copy?.ai) setCopy(basicCopy(copyInfo(), S.cues, S.lines), true); else if (S.copy.who === who()) setCopy(S.copy.rebuild(S.cues, copyInfo())); };
+function copyCount() {
+  const f = S.copy.f, set = (k, n, max, u) => { $('n_' + k).textContent = `${n}／${max} ${u}`; $('n_' + k).classList.toggle('over', n > max); };
+  set('title', f.title.length, 100, '字'); set('desc', f.desc.length + f.hash.length + 2, 5000, '字（含 # 標籤）'); set('tags', f.tags.length, 500, '字');
+  set('hash', splitTags(f.hash).length, 15, '個'); set('dyTags', splitTags(f.dyTags).length, 5, '個'); $('n_dy').textContent = f.dy.split('\n').filter(l => l.trim()).length + ' 行';
+  for (const [box, k] of [['chipYT', 'hash'], ['chipDY', 'dyTags']]) { const has = new Set(splitTags(f[k]).map(t => t.toLowerCase())); for (const b of $(box).children) b.classList.toggle('on', has.has(b.dataset.t.toLowerCase())); }
+}
+function edCopy(k, v) { S.copy.f[k] = v; S.copyEd[k] = true; copyCount(); copyFiles(); }
+for (const k of FIELDS) $('f_' + k).addEventListener('input', () => { if (S.copy) edCopy(k, $('f_' + k).value); });
+for (const [box, k, list, max] of [['chipYT', 'hash', YT_HOT, 15], ['chipDY', 'dyTags', DY_HOT.map(t => [t]), 5]]) for (const [t, n] of list) {
+  const b = document.createElement('button'); b.type = 'button'; b.dataset.t = t; b.textContent = '#' + t; if (n) { const x = document.createElement('small'); x.textContent = n; b.append(x); }
+  b.onclick = () => {
+    if (!S.copy) return; let a = splitTags(S.copy.f[k]); const same = x => x.toLowerCase() === t.toLowerCase(), has = a.some(same);
+    if (!has && a.length >= max) { alert(k === 'dyTags' ? '抖音最多放 5 個標籤，先點掉一個再加' : `放 ${max} 個就夠了，先點掉一個再加`); return; }
+    a = has ? a.filter(x => !same(x)) : [...a, t]; const v = hashLine(a, 99); $('f_' + k).value = v; edCopy(k, v);
+  };
+  $(box).append(b);
+}
+for (const b of document.querySelectorAll('[data-copy]')) b.onclick = async () => {
+  if (!S.copy) return; const f = S.copy.f, k = b.dataset.copy, old = b.dataset.txt ||= b.textContent;
+  try { await navigator.clipboard.writeText(k === 'desc' ? f.desc + '\n\n' + f.hash : k === 'dy' ? f.dy + '\n\n' + f.dyTags : f[k]); b.textContent = '已複製 ✓'; } catch { b.textContent = '複製失敗，請自己選起來複製'; }
+  setTimeout(() => b.textContent = old, 1500);
+};
+// 下載用的文案檔跟著一起更新
+function copyFiles() {
+  if (!S.copyN) return;
+  for (const [n, t] of [['YT文案', ytText(S.copy.f)], ['抖音文案', dyText(S.copy.f)]]) {
+    const o = S.outs.find(o => o.name === `${S.copyN}_${n}.txt`); if (!o) continue;
+    o.blob = new Blob([t], { type: 'text/plain' }); URL.revokeObjectURL(o.url); o.url = URL.createObjectURL(o.blob); o.el.querySelector('a').href = o.url; o.el.querySelector('textarea').value = t;
+  }
+}
+$('btnCopy').onclick = () => { if (Object.keys(S.copyEd).length && !confirm('會蓋掉你自己改過的文案，確定嗎？')) return; run(async () => { S.copyEd = {}; await ai(); showEditor(); S.partial ||= 'copy'; }); };
+for (const k of ['title', 'artist', 'lyricist', 'composer', 'lang', 'oAI']) $(k).addEventListener('change', () => { if (S.copy && !S.busy) refreshCopy(); });
 
 function renderOne(job) {
   return new Promise((ok, no) => {
@@ -346,7 +389,7 @@ async function makeVideos() {
   fillCt(S.cues, S.ktv?.rms, true);
   clearOuts(); $('s4').hidden = false;
   if (S.cues.length) { addOut(`${n}_字幕.srt`, new Blob([AL.makeSrt(S.cues)], { type: 'text/plain' })); if (S.cues.some(c => c.en)) addOut(`${n}_英文字幕.srt`, new Blob([AL.makeSrt(S.cues, 'en')], { type: 'text/plain' })); }
-  if (S.copy) { addOut(`${n}_YT文案.txt`, new Blob([S.copy.yt], { type: 'text/plain' }), S.copy.yt); addOut(`${n}_抖音文案.txt`, new Blob([S.copy.dy], { type: 'text/plain' }), S.copy.dy); }
+  if (S.copy) { S.copyN = n; for (const [k, t] of [['YT文案', ytText(S.copy.f)], ['抖音文案', dyText(S.copy.f)]]) addOut(`${n}_${k}.txt`, new Blob([t], { type: 'text/plain' }), t); }
   if (wantK || wantV) {
     check(); const k = await ktvTry();
     if (k) {
@@ -359,9 +402,9 @@ async function makeVideos() {
 
 async function run(fn) {
   if (S.busy) return; S.busy = true; S.stop = false; let lock = null; stopTap();
-  const btns = [...['btnGo', 'btnSub', 'btnRender', 'btnRelisten', 'btnClipRun'].map($), ...document.querySelectorAll('.cut')]; btns.forEach(b => b.disabled = true); $('btnStop').hidden = false;
+  const btns = [...['btnGo', 'btnSub', 'btnRender', 'btnCopy', 'btnClipRun'].map($), ...document.querySelectorAll('.cut')]; btns.forEach(b => b.disabled = true); $('btnStop').hidden = false;
   try { lock = await navigator.wakeLock?.request('screen'); } catch { }
-  try { await S.tables; await S.gpuP; S.partial = false; S.ktvBad = ''; await fn(); prog(S.partial === 'pick' ? '字幕好了。請選要剪的段落，再按下面的「產生影片」' : S.partial ? '做完了，但有一項沒做成，看下面紅字' : '全部完成 🎉', 1); }
+  try { await S.tables; await S.gpuP; S.partial = false; S.ktvBad = ''; await fn(); prog(S.partial === 'pick' ? '字幕好了。請選要剪的段落，再按下面的「產生影片」' : S.partial === 'sub' ? '字幕好了，檢查完按「產生影片」' : S.partial === 're' ? '重新聽好了，檢查完按「產生影片」' : S.partial === 'copy' ? '文案寫好了' : S.partial ? '做完了，但有一項沒做成，看下面紅字' : '全部完成 🎉', 1); }
   catch (e) { if (e instanceof Stop) prog('已停止', 0); else { console.error(e); log(zh(e), true); prog('沒有做完，原因看下面紅字', 0); } }
   finally { killAsr(); S.busy = false; [...btns, ...document.querySelectorAll('.cut')].forEach(b => b.disabled = !S.file); $('btnStop').hidden = true; lock?.release?.().catch(() => { }); }
 }
@@ -369,14 +412,30 @@ $('btnStop').onclick = () => { S.stop = true; killAsr(); if (S.worker) { S.worke
 $('btnGo').onclick = () => run(async () => { $('log').replaceChildren(); await prepare(); await subtitles(); await ai(); showEditor();
   if ($('oCH').checked && $('clipMode').value === 'manual') { S.partial = 'pick'; clipPlace(false); $('sClip').scrollIntoView({ behavior: 'smooth' }); return; }
   await makeVideos(); clipPlace(true); $('s4').scrollIntoView({ behavior: 'smooth' }); });
-$('btnSub').onclick = () => run(async () => { $('log').replaceChildren(); await prepare(); await subtitles(); showEditor(); $('s3').scrollIntoView({ behavior: 'smooth' }); prog('字幕好了，檢查完按「產生影片」', 1); });
+$('btnSub').onclick = () => run(async () => { $('log').replaceChildren(); await prepare(); await subtitles(); showEditor(); S.partial ||= 'sub'; $('s3').scrollIntoView({ behavior: 'smooth' }); });
 $('btnRender').onclick = () => run(async () => { $('prog').scrollIntoView({ behavior: 'smooth', block: 'center' }); await prepare();
   if ($('oNoSub').checked) S.cues = [];
   else if (!S.cues.length) await subtitles();
   else if ($('lyrics').value !== S.usedLy && confirm('歌詞改過了，要照新歌詞重新對字幕嗎？（你手動改過的字幕會蓋掉）')) await subtitles();
   else { S.usedLy = $('lyrics').value; S.cues.sort((a, b) => a.s - b.s); clampCh(); }
-  if (!S.copy?.ai || S.copy.who !== who()) await ai(); else S.copy = { ...S.copy.rebuild(S.cues), who: S.copy.who }; showEditor(); await makeVideos(); clipPlace(true); $('s4').scrollIntoView({ behavior: 'smooth' }); });
-$('btnRelisten').onclick = () => { if (confirm('重新聽一次會蓋掉現在的字幕（包含你改過的），確定嗎？')) run(async () => { await prepare(); await subtitles(true); showEditor(); }); };
+  if (!S.copy?.ai || S.copy.who !== who()) await ai(); else refreshCopy(); showEditor(); await makeVideos(); clipPlace(true); $('s4').scrollIntoView({ behavior: 'smooth' }); });
+// 重新聽一次：做影片做到一半也能按（先停下來再重聽）
+function relistenState() { for (const k of ['btnRelisten', 'btnRelisten2']) { $(k).disabled = !S.file || !S.cues.length; $(k).title = S.cues.length ? '不用上次的字幕，從頭再聽一次' : '字幕做好後才能按'; } }
+function relistenBtn() { const b = document.createElement('button'); b.type = 'button'; b.textContent = '🔁 重新聽一次'; b.onclick = relisten; return b; }
+let relistening = false;
+async function relisten() {
+  if (relistening || !S.file) return;
+  if ($('oNoSub').checked) return alert('現在勾的是「純音樂，不要字幕」，要聽歌請先取消勾選');
+  if (!confirm((S.busy ? '會先停止現在正在做的東西。\n' : '') + '重新聽一次會蓋掉現在的字幕（包含你改過的），確定嗎？')) return;
+  relistening = true; const f = S.file;
+  try {
+    if (S.busy) { $('btnStop').onclick(); prog('正在停止，停好就開始重聽…'); while (S.busy) await new Promise(r => setTimeout(r, 200)); }
+    if (S.file !== f) return;
+    $('prog').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    await run(async () => { $('log').replaceChildren(); await prepare(); await subtitles(true); showEditor(); refreshCopy(); S.partial ||= 're'; $('s3').scrollIntoView({ behavior: 'smooth' }); });
+  } finally { relistening = false; }
+}
+$('btnRelisten').onclick = $('btnRelisten2').onclick = relisten;
 addEventListener('beforeunload', e => { if (S.busy) e.preventDefault(); });
 
 // 有些檔案瀏覽器拆得出聲音、但播不出來：改播轉好的 WAV
@@ -386,7 +445,7 @@ $('au').onerror = () => { if (!S.audio || !$('au').getAttribute('src') || S.auWa
 let scene = null, dirty = true, rowsEl = [];
 function pvDirty() { dirty = true; }
 function showEditor() {
-  $('s3').hidden = $('sClip').hidden = false; dirty = true; const tb = $('tbl').tBodies[0]; tb.replaceChildren(); rowsEl = []; onRow = -1;
+  $('s3').hidden = $('sClip').hidden = false; relistenState(); if (!S.copy) setCopy(basicCopy(copyInfo(), S.cues, S.lines)); dirty = true; const tb = $('tbl').tBodies[0]; tb.replaceChildren(); rowsEl = []; onRow = -1;
   S.cues.forEach((c, i) => {
     const tr = tb.insertRow(); rowsEl.push(tr); if (c.ratio < 0.5) tr.className = 'weak';
     const cell = () => tr.insertCell(), btn = (t, tip, f) => { const b = document.createElement('button'); b.textContent = t; b.title = tip; b.onclick = f; return b; };
@@ -532,7 +591,7 @@ function addOut(name, blob, text) {
   if (/mp3$/.test(name)) { const v = document.createElement('audio'); v.src = url; v.controls = true; v.preload = 'metadata'; d.append(v); }
   else if (/mp4$/.test(name)) { const v = document.createElement('video'); v.src = url; v.controls = true; v.preload = 'metadata'; d.append(v); }
   else if (/jpg$/.test(name)) { const i = new Image(); i.src = url; d.append(i); }
-  else if (text) { const t = document.createElement('textarea'); t.value = text; t.readOnly = true; d.append(t); const b = document.createElement('button'); b.textContent = '複製'; b.className = 'ghost'; b.onclick = async () => { await navigator.clipboard.writeText(text); b.textContent = '已複製'; setTimeout(() => b.textContent = '複製', 1500); }; d.append(b, ' '); }
+  else if (text) { const t = document.createElement('textarea'); t.value = text; t.readOnly = true; d.append(t); const b = document.createElement('button'); b.textContent = '複製'; b.className = 'ghost'; b.onclick = async () => { await navigator.clipboard.writeText(t.value); b.textContent = '已複製'; setTimeout(() => b.textContent = '複製', 1500); }; d.append(b, ' '); }
   const a = document.createElement('a'); a.href = url; a.download = name; a.textContent = `⬇ ${name}（${blob.size > 1e6 ? (blob.size / 1e6).toFixed(1) + ' MB' : Math.ceil(blob.size / 1000) + ' KB'}）`; d.append(a); if (PHONE && navigator.canShare) {   // 手機：直接分享或存到相簿
     const f = new File([blob], name, { type: blob.type || 'application/octet-stream' });
     if (navigator.canShare({ files: [f] })) { const b = document.createElement('button'); b.textContent = '分享／存到手機'; b.className = 'ghost'; b.onclick = () => navigator.share({ files: [f] }).catch(() => { }); d.append(document.createElement('br'), b); }

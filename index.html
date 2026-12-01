@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SONOVIA 聲音與視界</title>
-<link rel="icon" href="icon-192.png?v=2.5">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2.5">
+<link rel="icon" href="icon-192.png?v=2.6">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2.6">
 <meta name="apple-mobile-web-app-title" content="SONOVIA">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="style.css?v=2.5">
+<link rel="stylesheet" href="style.css?v=2.6">
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
-<header><h1><img src="logo.webp?v=2.5" alt="SONOVIA 聲音與視界" width="1000" height="593"></h1><div class="tool"><span id="ver"></span><label id="devBox">裝置 <select id="device"><option value="auto">自動</option><option value="pc">電腦</option><option value="phone">手機</option></select> <b id="devNow"></b></label><button id="btnHelp" class="ghost">使用說明</button></div></header>
+<header><h1><img src="logo.webp?v=2.6" alt="SONOVIA 聲音與視界" width="1000" height="593"></h1><div class="tool"><span id="ver"></span><label id="devBox">裝置 <select id="device"><option value="auto">自動</option><option value="pc">電腦</option><option value="phone">手機</option></select> <b id="devNow"></b></label><button id="btnHelp" class="ghost">使用說明</button></div></header>
 <main>
 <section id="warn" class="card bad" hidden></section>
 
@@ -68,13 +68,13 @@
     <div class="cols"><b>歌詞影片</b><label>歌名 <input type="color" id="c_lt"></label><label>歌詞（還沒唱） <input type="color" id="c_lu"></label><label>歌詞（唱過） <input type="color" id="c_ls"></label><label><input type="checkbox" id="c_lAuto"> 唱過的跟封面配色</label></div>
     <div class="row"><button type="button" id="btnColReset" class="ghost">全部恢復預設</button><span class="hint">字的外框會自動配黑或白。字幕做好後在預覽馬上看得到。</span></div>
   </details>
-  <details><summary>看 KTV 字體的樣子</summary><img id="fontPv" src="fonts/preview.png?v=2.5" alt="KTV 字體預覽" loading="lazy"><p class="hint">「歌名字體」包含演唱、作詞、作曲。字幕做好後按「看 KTV」，換字體會馬上看到。</p></details>
+  <details><summary>看 KTV 字體的樣子</summary><img id="fontPv" src="fonts/preview.png?v=2.6" alt="KTV 字體預覽" loading="lazy"><p class="hint">「歌名字體」包含演唱、作詞、作曲。字幕做好後按「看 KTV」，換字體會馬上看到。</p></details>
   <details><summary>自動翻英文、寫文案（要 Gemini 免費金鑰，不填也能做影片）</summary>
     <p class="hint">到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> 按「Create API key」，把那串字貼在這裡。金鑰只存在你這台電腦的瀏覽器；用的時候只會把歌名和歌詞傳給 Google。</p>
     <label>Gemini 金鑰<input id="gkey" type="password" autocomplete="off"></label>
     <div class="row"><button type="button" id="btnKey" class="ghost">從別的程式的設定檔帶入</button><span class="hint" id="keyMsg"></span><input id="keyFile" type="file" accept=".json,.txt" hidden></div>
   </details>
-  <div class="row"><button id="btnGo" class="main" disabled>▶ 開始，做到好</button><button id="btnSub" disabled>只先做字幕，我要先檢查</button><button id="btnStop" class="ghost" hidden>停止</button></div>
+  <div class="row"><button id="btnGo" class="main" disabled>▶ 開始，做到好</button><button id="btnSub" disabled>只先做字幕，我要先檢查</button><button id="btnRelisten" disabled title="字幕做好後才能按">🔁 重新聽一次</button><button id="btnStop" class="ghost" hidden>停止</button></div>
   <div id="prog" hidden><div class="bar"><i></i></div><p id="msg"></p></div>
   <ul id="log"></ul>
 </section>
@@ -89,12 +89,12 @@
       <p class="hint" id="tapHint" hidden></p>
     </div>
     <div class="tblwrap">
-      <p class="hint">紅底＝程式沒把握，請聽一下。▶ 從這句播；🕘 把這句開始時間改成現在播放的位置。改完再按下面的「重新產生影片」。</p>
+      <p class="hint">紅底＝程式沒把握，請聽一下。▶ 從這句播；🕘 把這句開始時間改成現在播放的位置。改完再按下面的「產生影片」。</p>
       <table id="tbl"><thead><tr><th>#</th><th></th><th>開始</th><th>結束</th><th>歌詞／英文</th><th></th></tr></thead><tbody></tbody></table>
-      <div class="row"><button id="btnShift" class="ghost">整首字幕一起提前／延後…</button><button id="btnRelisten" class="ghost">重新聽一次</button></div>
+      <div class="row"><button id="btnShift" class="ghost">整首字幕一起提前／延後…</button></div>
     </div>
   </div>
-  <div class="row"><button id="btnRender" class="main">🎬 產生影片</button></div>
+  <div class="row"><button id="btnRender" class="main">🎬 產生影片</button><button id="btnRelisten2" disabled>🔁 重新聽一次</button></div>
 </section>
 
 <section class="card" id="sClip" hidden>
@@ -103,6 +103,28 @@
   <div id="clips"></div>
   <div class="row"><button id="btnClip">＋ 再加一段</button><button id="btnClipRun" class="main">✂ 全部剪出來</button><button id="btnClipAuto" class="ghost">換回自動副歌</button></div>
   <div id="clipProg" class="hint"></div>
+</section>
+
+<section class="card" id="sCopy" hidden>
+  <h2>📝 文案與標籤</h2>
+  <p class="hint">都可以直接改，改完會自動存進下載的文案檔。標籤點一下加入，再點一下拿掉。</p>
+  <div class="row"><button id="btnCopy">✍ 重新寫文案</button><label class="ck"><input type="checkbox" id="oAI" checked> 這首是 AI 做的歌</label><span class="hint" id="copyMsg"></span></div>
+  <div class="cp">
+    <div>
+      <h3>YouTube</h3>
+      <label class="fl"><span>標題 <i id="n_title"></i></span><textarea id="f_title" rows="2" spellcheck="false"></textarea></label><button class="ghost" data-copy="title">複製標題</button>
+      <label class="fl"><span>說明 <i id="n_desc"></i></span><textarea id="f_desc" rows="14" spellcheck="false"></textarea></label>
+      <label class="fl"><span># 標籤（放在說明最後面）<i id="n_hash"></i></span><textarea id="f_hash" rows="3" spellcheck="false"></textarea></label><button class="ghost" data-copy="desc">複製說明＋# 標籤</button>
+      <div class="chips" id="chipYT"></div><p class="hint">數字是 YouTube 上用這個標籤的影片數（2026-12-01 查）。只放跟歌有關的，8～12 個就好；YouTube 最多挑 3 個顯示在標題旁邊。</p>
+      <label class="fl"><span>標籤欄（上傳時按「顯示更多」→「標籤」）<i id="n_tags"></i></span><textarea id="f_tags" rows="4" spellcheck="false"></textarea></label><button class="ghost" data-copy="tags">複製標籤欄</button>
+    </div>
+    <div>
+      <h3>抖音</h3>
+      <label class="fl"><span>文案 <i id="n_dy"></i></span><textarea id="f_dy" rows="14" spellcheck="false"></textarea></label>
+      <label class="fl"><span># 標籤（最多 5 個）<i id="n_dyTags"></i></span><textarea id="f_dyTags" rows="2" spellcheck="false"></textarea></label><button class="ghost" data-copy="dy">複製文案＋# 標籤</button>
+      <div class="chips" id="chipDY"></div>
+    </div>
+  </div>
 </section>
 
 <section class="card" id="s4" hidden>
@@ -118,14 +140,14 @@
     <li>用電腦的 <b>Chrome 或 Edge</b> 打開。手機也可以，但比較慢、品質差一點；做的時候螢幕要開著，不要切到別的 App。</li>
     <li>把<b>音檔</b>拖進來；有封面照片和歌詞就一起拖（歌詞也可以直接貼上）。</li>
     <li>按「開始，做到好」。第一次要下載語音辨識檔（電腦約 560 MB、手機約 300 MB），勾 KTV 再多下載去人聲模型（高品質 460 MB、快速 53 MB），之後都不用再下載。</li>
-    <li>做好後在最下面下載影片、字幕和文案。</li>
-    <li>字幕有紅底的地方請聽一下，改好再按「產生影片」重做。</li>
+    <li>做好後在最下面下載影片、字幕和文案；「文案與標籤」那一區可以改、可以直接複製。</li>
+    <li>字幕有紅底的地方請聽一下，改好再按「產生影片」重做；整首都不準就按「🔁 重新聽一次」。</li>
   </ol>
   <p>音檔、照片都在你自己電腦處理，不會上傳。做的時候請不要關掉這個網頁。KTV 伴奏會做出伴奏、單獨的主唱（練唱用）兩個 MP3 和 .lrc 歌詞檔，有獨立顯示卡用高品質，手機和一般電腦用快速；伴奏會留和聲，副歌可能殘留一點主唱。KTV 影片是標準 KTV 樣式：最下面兩行大字，照主唱的聲音逐字變色，前奏和間奏後有三個圓點倒數，片頭有歌名、演唱、作詞、作曲（沒填就不顯示）。沒有獨立顯示卡的電腦聽歌會比較慢，可以改丟 CapCut 匯出的 .srt 字幕檔。</p>
   <p class="hint">字型：Zen Kurenaido、清松手寫體2、Kaushan Script、Chiron GoRound TC、Noto Sans TC、Noto Serif TC、LXGW WenKai TC、LXGW Marker Gothic、Huninn、Iansui、WDXL Lubrifont TC（皆為 SIL OFL 授權）。語音辨識：Whisper（transformers.js）。去人聲：Mel-Band RoFormer Karaoke（aufr33／viperx）、ONNX Runtime Web。MP3：lamejs（LGPL）。影片封裝：Mediabunny。</p>
   <form method="dialog"><button class="main">知道了</button></form>
 </dialog>
 <input id="logoFile" type="file" accept="image/*" hidden>
-<script type="module" src="app.mjs?v=2.5"></script>
+<script type="module" src="app.mjs?v=2.6"></script>
 </body>
 </html>
