@@ -1,14 +1,14 @@
 // SONOVIA 聲音與視界（音樂影片產生器）：主流程
-import * as AU from './audio.mjs?v=2.4';
-import * as AL from './align.mjs?v=2.4';
-import { autoCover, loadFonts } from './draw.mjs?v=2.4';
-import { fillCt, retime } from './ktvtime.mjs?v=2.4';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=2.4';
-import { KtvScene, makeKtvBg, KTV_FONTS, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=2.4';
-import { startBg } from './bg.mjs?v=2.4';
-import { writeCopy, translate, basicCopy } from './copy.mjs?v=2.4';
+import * as AU from './audio.mjs?v=2.5';
+import * as AL from './align.mjs?v=2.5';
+import { autoCover, loadFonts } from './draw.mjs?v=2.5';
+import { fillCt, retime } from './ktvtime.mjs?v=2.5';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=2.5';
+import { KtvScene, makeKtvBg, KTV_FONTS, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=2.5';
+import { startBg } from './bg.mjs?v=2.5';
+import { writeCopy, translate, basicCopy } from './copy.mjs?v=2.5';
 
-const VERSION = '2.4';
+const VERSION = '2.5';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -88,8 +88,7 @@ for (const k of ['ktvTF', 'ktvLF']) {
   const v = LS.getItem('mv.' + k); $(k).value = KTV_FONTS.some(f => f.id === v) ? v : 'round';
   $(k).addEventListener('change', async () => { if (!S.pvK) return; try { await ktvFonts(); pvDirty(); } catch (e) { log(e.message, true); } });
 }
-// 背景動畫（?theme=a/b/c 可看不同質感）
-{ const t = (location.search.match(/[?&]theme=([abc])/) || [])[1]; if (t) document.body.className = 't' + t; startBg($('bg'), document.body.className[1], () => S.busy || S.nogpu, PHONE); }
+startBg($('bg'), () => S.busy || S.nogpu, PHONE);   // 背景動畫
 // 影片樣式
 { const all = /[?&]styles=all/.test(location.search), list = STYLES.filter(s => s.on || all); for (const s of list) $('style').add(new Option(s.name, s.id)); $('styleBox').hidden = list.length < 2; const v = LS.getItem('mv.style'); $('style').value = list.some(s => s.id === v) ? v : 'ring'; }
 $('style').addEventListener('change', () => { LS.setItem('mv.style', $('style').value); pvDirty(); });
@@ -122,7 +121,7 @@ async function take(list) {
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=2.4');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=2.5');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) { const b = new Blob([im.data], { type: im.mimeType }); S.cover = await bmp(b); S.coverUrl = URL.createObjectURL(b); }
     inp.dispose?.();

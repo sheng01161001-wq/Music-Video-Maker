@@ -1,6 +1,6 @@
 // 畫面：背景、標題、LOGO、頻譜圈、歌詞（預覽和出片共用，主程式與背景工作都能跑）
-import { NB, FPS } from './audio.mjs?v=2.4';
-import { units, unitAt } from './ktvtime.mjs?v=2.4';
+import { NB, FPS } from './audio.mjs?v=2.5';
+import { units, unitAt } from './ktvtime.mjs?v=2.5';
 export const FONT = '"MV Zen","MV Jason","Microsoft JhengHei",sans-serif', EM = 0.69, F = FONT;   // EM：換算成跟原本影片一樣的字級
 
 let fontsReady;

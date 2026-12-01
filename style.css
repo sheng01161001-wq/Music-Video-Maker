@@ -1,4 +1,4 @@
-/* SONOVIA 黑金介面。共用結構在前面，三種質感（.ta 金屬、.tb 簡約、.tc 星塵玻璃）在後面 */
+/* SONOVIA 黑金介面（金屬光澤） */
 :root{color-scheme:dark;--bg:#000;--card:#110e08;--line:#3f3419;--tx:#f8f2e4;--dim:#b9ab89;--acc:#f0c869;--hi:#fff0c4;--deep:#8a5a12;--bad:#ff9a8d;--r:16px;
 --metal:linear-gradient(180deg,#fff3cf 0%,#f3cf7a 22%,#c98f2c 52%,#e9bf62 78%,#8d5c14 100%);
 --brush:repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 1px,transparent 1px 3px),linear-gradient(180deg,#fdebb9,#e2b355 45%,#b57c22 58%,#e6bd63);
@@ -50,23 +50,12 @@ button.main{background:var(--metal);color:#221502;font-weight:700;border-color:#
 #outs{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}.out{background:rgba(0,0,0,.45);border:1px solid var(--line);border-radius:14px;padding:12px;transition:.25s}.out:hover{border-color:#a37c33}.out video,.out img{width:100%;max-height:300px;object-fit:contain;background:#000;border-radius:10px}.out textarea{height:160px;font-size:13px}
 dialog{background:#0e0b06;color:var(--tx);border:1px solid #a37c33;border-radius:18px;max-width:640px;padding:26px;box-shadow:0 0 60px rgba(240,190,80,.25)}dialog::backdrop{background:rgba(0,0,0,.75)}
 
-/* A 金屬光澤：拉絲金屬鍵、卡片金邊反光、音波光束背景 */
-.ta .card{border:1px solid transparent;background:linear-gradient(#0f0c07f2,#0b0905f2) padding-box,linear-gradient(135deg,#ffe6a6,#7a5317 18%,#2a1d08 45%,#8d6521 75%,#ffe3a1) border-box;box-shadow:0 18px 50px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,235,180,.12)}
-.ta button.main{background:var(--brush);box-shadow:inset 0 1px 0 #fff6da,inset 0 -2px 4px rgba(90,50,0,.5),0 6px 18px rgba(0,0,0,.5);text-shadow:0 1px 0 rgba(255,240,200,.6)}
-.ta button::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%);pointer-events:none}.ta button:hover:not(:disabled)::after{transform:translateX(120%);transition:transform .7s}
-.ta button:not(.main){background:linear-gradient(180deg,#3a2d12,#1b1409 55%,#2a1f0c);box-shadow:inset 0 1px 0 rgba(255,225,150,.25)}.ta button.ghost{background:linear-gradient(180deg,#1f180b,#0e0a05)}
-.ta select,.ta .group,.ta details{box-shadow:inset 0 1px 0 rgba(255,225,150,.1)}.ta select{background-color:#17110a}
+/* 金屬光澤：拉絲金屬鍵、卡片金邊反光、音波光束背景 */
+.card{border:1px solid transparent;background:linear-gradient(#0f0c07f2,#0b0905f2) padding-box,linear-gradient(135deg,#ffe6a6,#7a5317 18%,#2a1d08 45%,#8d6521 75%,#ffe3a1) border-box;box-shadow:0 18px 50px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,235,180,.12)}
+button.main{background:var(--brush);box-shadow:inset 0 1px 0 #fff6da,inset 0 -2px 4px rgba(90,50,0,.5),0 6px 18px rgba(0,0,0,.5);text-shadow:0 1px 0 rgba(255,240,200,.6)}
+button::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%);pointer-events:none}button:hover:not(:disabled)::after{transform:translateX(120%);transition:transform .7s}
+button:not(.main){background:linear-gradient(180deg,#3a2d12,#1b1409 55%,#2a1f0c);box-shadow:inset 0 1px 0 rgba(255,225,150,.25)}button.ghost{background:linear-gradient(180deg,#1f180b,#0e0a05)}
+select,.group,details{box-shadow:inset 0 1px 0 rgba(255,225,150,.1)}select{background-color:#17110a}
 
-/* B 簡約黑金：純黑、細金線、外框鍵 */
-.tb{background:radial-gradient(900px 380px at 50% -80px,#2a1d07,transparent 70%),#000}.tb .card{background:#050402;border-color:#2c2410;border-radius:4px;--r:4px}.tb .card::before{content:"";position:absolute;left:-1px;right:55%;top:-1px;height:2px;background:linear-gradient(90deg,#f0c869,transparent)}
-.tb button{background:transparent;border-color:#a37c33;border-radius:3px;color:var(--acc)}.tb button:hover:not(:disabled){background:#f0c869;color:#1a1102;box-shadow:none}.tb button.main{background:#e9bd5c;color:#1a1102;border-color:#e9bd5c}.tb button.main:hover:not(:disabled){background:#fff0c4}.tb button.ghost{border-color:#4a3a18}
-.tb input:not([type=checkbox]):not([type=color]),.tb textarea,.tb select{background-color:transparent;border-width:0 0 1px;border-color:#6b5322;border-radius:0}.tb input:focus,.tb textarea:focus,.tb select:focus{box-shadow:none!important;border-color:#fff0c4!important}.tb textarea{border-width:1px}.tb .group,.tb details,.tb .clip,.tb .out{border-radius:4px;background:transparent}.tb h2 b{border-radius:2px;background:transparent;border:1px solid #f0c869;color:#f0c869;box-shadow:none}.tb #drop{border-radius:4px}
-
-/* C 星塵玻璃：半透明卡片、發光圓鍵、光環與金粉背景 */
-.tc .card{background:linear-gradient(160deg,rgba(60,42,12,.42),rgba(12,9,4,.62));border-color:rgba(240,200,105,.32);--r:24px;backdrop-filter:blur(12px);box-shadow:0 20px 60px rgba(0,0,0,.5),inset 0 0 50px rgba(240,190,80,.05)}
-.tc button{border-radius:99px;background:rgba(240,190,80,.1);border-color:rgba(240,200,105,.5)}.tc button:hover:not(:disabled){background:rgba(240,190,80,.24)}.tc button.main{background:linear-gradient(90deg,#b57c22,#ffe6a6 50%,#c98f2c);background-size:200% 100%;box-shadow:0 0 26px rgba(255,205,100,.45);border-color:#fff0c4}.tc button.main:hover:not(:disabled){background-position:100% 0}
-.tc button.main:not(:disabled){animation:pulse 2.6s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 42px rgba(255,205,100,.75)}}
-.tc input:not([type=checkbox]):not([type=color]),.tc textarea,.tc select{background-color:rgba(0,0,0,.42);border-color:rgba(240,200,105,.28);border-radius:14px}.tc .group,.tc details,.tc .clip,.tc .out{background:rgba(0,0,0,.3);border-color:rgba(240,200,105,.22);border-radius:18px}.tc #drop{border-radius:20px}
-
-@media(max-width:700px){main,header{padding-left:12px;padding-right:12px}.card{padding:16px 14px}.groups{grid-template-columns:1fr}.tc .card{backdrop-filter:none;background:rgba(16,12,5,.92)}#btnGo,#btnRender{width:100%}}
+@media(max-width:700px){main,header{padding-left:12px;padding-right:12px}.card{padding:16px 14px}.groups{grid-template-columns:1fr}#btnGo,#btnRender{width:100%}.tool::before,.tool::after{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

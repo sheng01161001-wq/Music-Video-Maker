@@ -1,7 +1,7 @@
 // KTV 畫面（標準台灣 KTV 樣式）：滿版背景、最下面兩行圓體大字（上行靠左、下行靠右）、
 // 白字粗黑邊 → 唱過變深藍字白邊、開口前三個藍點倒數、片頭紅色歌名＋演唱／作詞／作曲
-import { canvas, drawLogo, accentOf, edgeOf } from './draw.mjs?v=2.4';
-import { units, unitAt } from './ktvtime.mjs?v=2.4';
+import { canvas, drawLogo, accentOf, edgeOf } from './draw.mjs?v=2.5';
+import { units, unitAt } from './ktvtime.mjs?v=2.5';
 
 // KTV 字型（都是 SIL OFL 授權，可公開使用）。fat：字太細的，多描一圈讓它變粗
 export const KTV_FONTS = [
