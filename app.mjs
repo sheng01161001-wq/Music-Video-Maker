@@ -1,13 +1,13 @@
 // 音樂影片產生器：主流程
-import * as AU from './audio.mjs?v=2.0';
-import * as AL from './align.mjs?v=2.0';
-import { autoCover, loadFonts } from './draw.mjs?v=2.0';
-import { fillCt, retime } from './ktvtime.mjs?v=2.0';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=2.0';
-import { KtvScene, makeKtvBg, KTV_FONTS, loadKtvFonts } from './ktvdraw.mjs?v=2.0';
-import { writeCopy, translate, basicCopy } from './copy.mjs?v=2.0';
+import * as AU from './audio.mjs?v=2.1';
+import * as AL from './align.mjs?v=2.1';
+import { autoCover, loadFonts } from './draw.mjs?v=2.1';
+import { fillCt, retime } from './ktvtime.mjs?v=2.1';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=2.1';
+import { KtvScene, makeKtvBg, KTV_FONTS, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=2.1';
+import { writeCopy, translate, basicCopy } from './copy.mjs?v=2.1';
 
-const VERSION = '2.0';
+const VERSION = '2.1';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -46,7 +46,7 @@ $('logoFile').onchange = async e => {
 $('btnLogoX').onclick = () => setLogo(null);   // 沒放就沒有；上次的留著，按「用上次的」才會放
 $('btnLogoOld').onclick = async () => { try { const b = await kv('readonly', s => s.get('logo')); if (b) await setLogo(b); } catch { } };
 const oldLogo = async () => { let b = null; try { b = await kv('readonly', s => s.get('logo')); } catch { } $('btnLogoOld').hidden = !b || !!S.logo; };
-for (const k of ['artist', 'suffix', 'gkey', 'lang', 'ktvColor', 'ktvMode', 'clipMode', 'style', 'lyricist', 'composer', 'ktvTF', 'ktvLF']) { const v = LS.getItem('mv.' + k); if (v != null) $(k).value = v; $(k).addEventListener('change', () => { LS.setItem('mv.' + k, $(k).value); pvDirty(); }); }
+for (const k of ['artist', 'suffix', 'gkey', 'lang', 'ktvMode', 'clipMode', 'style', 'lyricist', 'composer', 'ktvTF', 'ktvLF']) { const v = LS.getItem('mv.' + k); if (v != null) $(k).value = v; $(k).addEventListener('change', () => { LS.setItem('mv.' + k, $(k).value); pvDirty(); }); }
 for (const k of ['oYT', 'oDY', 'oCH', 'oKTV', 'oKTVV', 'oLoud']) { const v = LS.getItem('mv.' + k); if (v != null) $(k).checked = v === '1'; $(k).addEventListener('change', () => LS.setItem('mv.' + k, $(k).checked ? '1' : '0')); }
 $('english').addEventListener('change', () => { if (S.cues.length && !S.busy) { english(); showEditor(); edited(); } });
 $('ktvMode').addEventListener('change', () => { S.ktv = null; });
@@ -64,6 +64,22 @@ $('keyFile').onchange = async e => {
 S.pvTall = PHONE; $('device').value = DEV; $('devNow').textContent = PHONE ? '📱 手機模式' : '💻 電腦模式';
 $('device').onchange = () => { if (S.busy || (S.cues.length && !confirm('換模式要重新整理網頁，目前丟進來的檔案要再丟一次，確定嗎？'))) { $('device').value = DEV; return; } LS.setItem('mv.device', $('device').value); location.reload(); };
 if (PHONE) for (const k of ['oYT', 'oKTVV']) if (LS.getItem('mv.' + k) == null) $(k).checked = false;
+// 文字顏色（KTV 和歌詞影片分開），記在瀏覽器
+let COL = { ...DEF_COLORS };
+try { COL = { ...COL, ...JSON.parse(LS.getItem('mv.colors') || '{}') }; } catch { }
+{ const o = LS.getItem('mv.ktvColor'); if (o && !LS.getItem('mv.colors')) { if (o === 'pink') COL.ks = '#e6148c'; if (o === 'cover') COL.kAuto = true; } }   // 舊版的設定
+const colorsNow = () => ({ ...COL, ls: COL.lAuto ? null : COL.ls });
+function colorUI() {
+  for (const k of ['kt', 'kc', 'ku', 'ks', 'lt', 'lu', 'ls']) $('c_' + k).value = COL[k];
+  for (const k of ['kAuto', 'lAuto']) $('c_' + k).checked = COL[k];
+  $('c_ks').disabled = COL.kAuto; $('c_ls').disabled = COL.lAuto;
+}
+const colorSave = () => { LS.setItem('mv.colors', JSON.stringify(COL)); colorUI(); pvDirty(); };
+for (const k of ['kt', 'kc', 'ku', 'ks', 'lt', 'lu', 'ls']) $('c_' + k).addEventListener('input', () => { COL[k] = $('c_' + k).value; colorSave(); });
+for (const k of ['kAuto', 'lAuto']) $('c_' + k).addEventListener('change', () => { COL[k] = $('c_' + k).checked; colorSave(); });
+for (const b of document.querySelectorAll('[data-ktvset]')) b.onclick = () => { const [kt, kc, ku, ks] = b.dataset.ktvset.split(','); Object.assign(COL, { kt, kc, ku, ks, kAuto: false }); colorSave(); };
+$('btnColReset').onclick = () => { COL = { ...DEF_COLORS }; colorSave(); };
+colorUI();
 // KTV 字型：歌名（含演唱作詞作曲）和歌詞分開選
 const ktvFonts = () => loadKtvFonts(import.meta.url, [$('ktvTF').value, $('ktvLF').value]);
 for (const k of ['ktvTF', 'ktvLF']) {
@@ -103,7 +119,7 @@ async function take(list) {
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=2.0');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=2.1');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) { const b = new Blob([im.data], { type: im.mimeType }); S.cover = await bmp(b); S.coverUrl = URL.createObjectURL(b); }
     inp.dispose?.();
@@ -247,10 +263,10 @@ function renderOne(job) {
     w.onerror = e => { w.terminate(); S.worker = null; no(new Error('出片程式開不起來 ' + (e.message || ''))); };
     const { W, H } = job, { bg, accent, top, art, hasLogo } = job.ktv ? makeKtvBg(W, H, bgOpt()) : makeStyle($('style').value, W, H, bgOpt()), m = job.audio || S.mast, o = bgOpt();
     const img = bg.transferToImageBitmap(), tr = [img], ti = top && top.transferToImageBitmap(), ai = art && art.transferToImageBitmap(); if (ti) tr.push(ti, ai);
-    w.postMessage({ W, H, bg: img, top: ti, art: ai, hasLogo, style: $('style').value, accent, cues: S.cues.map(c => ({ ...c })), spec: S.spec, total: S.audio.dur, L: m.L, R: m.R, start: job.start, dur: job.dur, fade: job.fade, ktv: !!job.ktv, title: o.title, artist: o.artist, lyricist: $('lyricist').value.trim(), composer: $('composer').value.trim(), titleFont: $('ktvTF').value, lyricFont: $('ktvLF').value, color: $('ktvColor').value, bitrate: LITE ? 3.5e6 : 5e6 }, tr);
+    w.postMessage({ W, H, bg: img, top: ti, art: ai, hasLogo, style: $('style').value, accent, cues: S.cues.map(c => ({ ...c })), spec: S.spec, total: S.audio.dur, L: m.L, R: m.R, start: job.start, dur: job.dur, fade: job.fade, ktv: !!job.ktv, title: o.title, artist: o.artist, lyricist: $('lyricist').value.trim(), composer: $('composer').value.trim(), titleFont: $('ktvTF').value, lyricFont: $('ktvLF').value, colors: colorsNow(), bitrate: LITE ? 3.5e6 : 5e6 }, tr);
   });
 }
-const bgOpt = () => ({ cover: S.cover || autoCover(songName()), title: songName(), artist: $('artist').value.trim(), logo: S.logo, suffix: $('suffix').value.trim() });
+const bgOpt = () => ({ cover: S.cover || autoCover(songName()), title: songName(), artist: $('artist').value.trim(), logo: S.logo, suffix: $('suffix').value.trim(), titleColor: COL.lt });
 function chorusSpan() {
   const c = S.cues; if (!c.length) { const n = Math.min(40, S.audio.dur), st = loudest(n); return [st, n]; }
   const [a, b] = S.chorus, st = Math.max(0, c[a].s - 1.2), en = Math.min(S.audio.dur, Math.max(c[b].e + 2, st + 4)); return [st, en - st];
@@ -411,7 +427,7 @@ function loop() {
   const t = $('au').currentTime || 0, cv = $('pv');
   if (dirty) {
     const [W, H] = S.pvTall ? [1080, 1920] : [1920, 1080]; cv.width = W / 2; cv.height = H / 2;
-    try { if (S.pvK) fillCt(S.cues, S.ktv?.rms, true); scene = S.pvK ? new KtvScene({ W, H, ...makeKtvBg(W, H, bgOpt()), title: songName(), artist: $('artist').value.trim(), lyricist: $('lyricist').value.trim(), composer: $('composer').value.trim(), titleFont: $('ktvTF').value, lyricFont: $('ktvLF').value, cues: S.cues, total: S.audio.dur, color: $('ktvColor').value }) : makeScene({ W, H, ...makeStyle($('style').value, W, H, bgOpt()), style: $('style').value, title: songName(), artist: $('artist').value.trim(), cues: S.cues, spec: S.spec, total: S.audio.dur }); dirty = false; lastT = -1; } catch (e) { console.error(e); }
+    try { if (S.pvK) fillCt(S.cues, S.ktv?.rms, true); scene = S.pvK ? new KtvScene({ W, H, ...makeKtvBg(W, H, bgOpt()), title: songName(), artist: $('artist').value.trim(), lyricist: $('lyricist').value.trim(), composer: $('composer').value.trim(), titleFont: $('ktvTF').value, lyricFont: $('ktvLF').value, cues: S.cues, total: S.audio.dur, colors: colorsNow() }) : makeScene({ colors: colorsNow(), W, H, ...makeStyle($('style').value, W, H, bgOpt()), style: $('style').value, title: songName(), artist: $('artist').value.trim(), cues: S.cues, spec: S.spec, total: S.audio.dur }); dirty = false; lastT = -1; } catch (e) { console.error(e); }
   }
   if (scene && t !== lastT && !S.busy) {
     const x = cv.getContext('2d'); x.setTransform(0.5, 0, 0, 0.5, 0, 0); scene.draw(x, t); lastT = t;

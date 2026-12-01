@@ -1,6 +1,6 @@
 // 畫面：背景、標題、LOGO、頻譜圈、歌詞（預覽和出片共用，主程式與背景工作都能跑）
-import { NB, FPS } from './audio.mjs?v=2.0';
-import { units, unitAt } from './ktvtime.mjs?v=2.0';
+import { NB, FPS } from './audio.mjs?v=2.1';
+import { units, unitAt } from './ktvtime.mjs?v=2.1';
 export const FONT = '"MV Zen","MV Jason","Microsoft JhengHei",sans-serif', EM = 0.69, F = FONT;   // EM：換算成跟原本影片一樣的字級
 
 let fontsReady;
@@ -15,6 +15,16 @@ export function loadFonts(base) {
 }
 export const canvas = (w, h) => new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
 
+/** 文字顏色亮的配黑邊、暗的配白邊 */
+export function edgeOf(col, a = 1) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(col), n = m ? parseInt(m[1], 16) : null, q = n !== null ? [n >> 16, (n >> 8) & 255, n & 255] : (String(col).match(/\d+/g) || [255, 255, 255]).map(Number);
+  return (0.299 * q[0] + 0.587 * q[1] + 0.114 * q[2]) > 110 ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a})`;
+}
+/** 選了深色字：先描一圈白邊，才不會跟背景糊在一起 */
+export function darkEdge(x, s, X, Y, size) {
+  const f = x.fillStyle, o = x.strokeStyle, e = edgeOf(f, 0.9); if (e.startsWith('rgba(0')) return;
+  x.lineJoin = 'round'; x.strokeStyle = e; x.lineWidth = size * 0.1; x.strokeText(s, X, Y); x.strokeStyle = o;
+}
 /** 模糊＋壓暗畫圖；瀏覽器沒有濾鏡（蘋果）就用縮小再放大代替 */
 export function blurImg(x, img, X, Y, w, h, blur, bright) {
   if ('filter' in x) { x.filter = `blur(${blur}px) brightness(${bright})`; x.drawImage(img, X, Y, w, h); x.filter = 'none'; return; }
@@ -124,7 +134,7 @@ export function drawLogo(x, W, H, logo, suffix, accent) {
   x.drawImage(lg, W - m - lg.width * sc, p ? H * 0.075 : m, lg.width * sc, lg.height * sc); x.restore();
 }
 
-export function makeBg(W, H, { cover, title, artist, logo, suffix }) {
+export function makeBg(W, H, { cover, title, artist, logo, suffix, titleColor }) {
   const L = layout(W, H), { cx, cy, R } = L, c = canvas(W, H), x = c.getContext('2d');
   const s = Math.max(W / cover.width, H / cover.height) * 1.08, bw = cover.width * s, bh = cover.height * s;
   blurImg(x, cover, (W - bw) / 2, (H - bh) / 2, bw, bh, L.blur, 0.5);
@@ -140,10 +150,10 @@ export function makeBg(W, H, { cover, title, artist, logo, suffix }) {
   if (lines.length === 1 && lines[0].length > 7 && /[㐀-鿿]/.test(title) && !/\s/.test(title)) { const t = lines[0], m = Math.ceil(t.length / 2); lines = [t.slice(0, m), t.slice(m)]; }
   const k = R / 215; let ts = 100 * k; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.font = `${ts}px ${F}`; const ww = Math.max(...lines.map(l => x.measureText(l).width)); ts = Math.min(ts, ts * R * 1.55 / ww);
-  x.fillStyle = x.strokeStyle = '#fff'; x.lineWidth = 2; x.lineJoin = 'round';
-  if (!logo && artist) { x.font = `${36 * k}px ${F}`; x.globalAlpha = 0.92; x.fillText(`-${artist}-`, cx, cy - R * (lines.length === 2 ? 0.52 : 0.38)); x.globalAlpha = 1; }
+  x.fillStyle = x.strokeStyle = titleColor || '#fff'; x.lineWidth = 2; x.lineJoin = 'round';
+  if (!logo && artist) { x.font = `${36 * k}px ${F}`; x.globalAlpha = 0.92; darkEdge(x, `-${artist}-`, cx, cy - R * (lines.length === 2 ? 0.52 : 0.38), 36 * k); x.fillText(`-${artist}-`, cx, cy - R * (lines.length === 2 ? 0.52 : 0.38)); x.globalAlpha = 1; }
   x.font = `${ts}px ${F}`;
-  lines.forEach((l, n) => { const y = cy + R * (logo ? 0 : 0.06) + (n - (lines.length - 1) / 2) * ts * 1.12; x.strokeText(l, cx, y); x.fillText(l, cx, y); });
+  lines.forEach((l, n) => { const y = cy + R * (logo ? 0 : 0.06) + (n - (lines.length - 1) / 2) * ts * 1.12; darkEdge(x, l, cx, y, ts); x.lineWidth = 2; x.strokeText(l, cx, y); x.fillText(l, cx, y); });
   const accent = accentOf(cover);
   if (logo) drawLogo(x, W, H, logo, suffix, accent);
   return { bg: c, accent };
@@ -172,6 +182,7 @@ export class Scene {
   /** o: {W,H,bg,accent,cues,spec,total} */
   constructor(o) {
     Object.assign(this, o); this.L = layout(o.W, o.H); this.setCues(o.cues);
+    this.cU = o.colors?.lu || '#ffffff'; this.cS = o.colors?.ls || `rgb(${o.accent})`; this.cT = o.colors?.lt || '#ffffff';
     this.tint = o.accent.map(c => Math.round(255 * 0.7 + c * 0.3));
     this.box = (this.L.R + this.L.bar + 30) * 2; this.ring = canvas(this.box, this.box); this.rx = this.ring.getContext('2d');
   }
@@ -193,7 +204,7 @@ export class Scene {
       const k = canvas(W, hh), x = k.getContext('2d'); setF(x, fs); x.textBaseline = 'middle'; x.lineJoin = 'round';
       rows.forEach((r, n) => {
         const X = (W - r.w) / 2 + 1.5, Y = 20 + lh * (n + 0.5);
-        x.save(); x.shadowColor = 'rgba(0,0,0,.65)'; x.shadowOffsetX = 3; x.shadowOffsetY = 3; x.shadowBlur = 5; x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = 5; x.strokeText(r.t, X, Y); x.restore();
+        x.save(); x.shadowColor = edgeOf(fill, 0.65); x.shadowOffsetX = 3; x.shadowOffsetY = 3; x.shadowBlur = 5; x.strokeStyle = edgeOf(fill, 0.6); x.lineWidth = 5; x.strokeText(r.t, X, Y); x.restore();
         x.fillStyle = x.strokeStyle = fill; x.lineWidth = 1.6; x.strokeText(r.t, X, Y); x.fillText(r.t, X, Y);
       });
       return k;
@@ -204,7 +215,7 @@ export class Scene {
       en = canvas(W, ls.length * f * 1.35 + 12); const x = en.getContext('2d'); x.font = mk.font; x.letterSpacing = '1px'; x.textAlign = 'center'; x.textBaseline = 'top'; x.lineJoin = 'round';
       ls.forEach((t, n) => { const y = 4 + n * f * 1.35; x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowOffsetX = x.shadowOffsetY = 2; x.shadowBlur = 3; x.strokeStyle = 'rgba(0,0,0,.55)'; x.lineWidth = 3; x.strokeText(t, W / 2, y); x.restore(); x.fillStyle = 'rgba(255,255,255,.9)'; x.fillText(t, W / 2, y); });
     }
-    g = { white: paint('#fff'), col: paint(`rgb(${this.accent})`), rows, hh, lh, en, tot: rows.reduce((a, r) => a + r.n, 0) || 1 };
+    g = { white: paint(this.cU), col: paint(this.cS), rows, hh, lh, en, tot: rows.reduce((a, r) => a + r.n, 0) || 1 };
     if (this.cache.size > 12) this.cache.delete(this.cache.keys().next().value);
     this.cache.set(i, g); return g;
   }

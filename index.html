@@ -7,7 +7,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#12141f">
-<link rel="stylesheet" href="style.css?v=2.0">
+<link rel="stylesheet" href="style.css?v=2.1">
 </head>
 <body>
 <header><h1>🎵 音樂影片產生器</h1><span id="ver"></span><label id="devBox">裝置 <select id="device"><option value="auto">自動</option><option value="pc">電腦</option><option value="phone">手機</option></select> <b id="devNow"></b></label><span class="sp"></span><button id="btnHelp" class="ghost">使用說明</button></header>
@@ -44,7 +44,6 @@
     <label id="styleBox" hidden>影片樣式 <select id="style"></select></label>
     <label><input type="checkbox" id="oKTV" checked> KTV 伴奏（去主唱、留和聲＋歌詞檔）</label>
     <label><input type="checkbox" id="oKTVV" checked> KTV 影片（橫式、配伴奏、逐字變色）</label>
-    <label>KTV 唱過的顏色 <select id="ktvColor"><option value="blue">深藍（標準）</option><option value="pink">桃紅</option><option value="cover">跟封面配色</option></select></label>
     <label>KTV 歌名字體 <select id="ktvTF" title="歌名、演唱、作詞、作曲"></select></label>
     <label>KTV 歌詞字體 <select id="ktvLF"></select></label>
     <label>作詞 <input id="lyricist" class="sm" placeholder="KTV 片頭用"></label>
@@ -54,7 +53,13 @@
     <label><input type="checkbox" id="oNoSub"> 純音樂，不要字幕</label>
     <label>唱什麼語言 <select id="lang"><option value="zh">中文</option><option value="en">英文</option><option value="ja">日文</option><option value="ko">韓文</option></select></label>
   </div>
-  <details><summary>看 KTV 字體的樣子</summary><img id="fontPv" src="fonts/preview.png?v=2.0" alt="KTV 字體預覽" loading="lazy"><p class="hint">「歌名字體」包含演唱、作詞、作曲。字幕做好後按「看 KTV」，換字體會馬上看到。</p></details>
+  <details id="colBox"><summary>🎨 文字顏色</summary>
+    <div class="cols"><b>KTV</b><label>歌名 <input type="color" id="c_kt"></label><label>演唱／作詞／作曲 <input type="color" id="c_kc"></label><label>歌詞（還沒唱） <input type="color" id="c_ku"></label><label>歌詞（唱過） <input type="color" id="c_ks"></label><label><input type="checkbox" id="c_kAuto"> 唱過的跟封面配色</label></div>
+    <div class="cols"><span class="hint">快速套用：</span><button type="button" class="ghost" data-ktvset="#e3241b,#f7f7f2,#f7f7f2,#1b22e6">標準藍</button><button type="button" class="ghost" data-ktvset="#e6148c,#f7f7f2,#f7f7f2,#e6148c">桃紅</button><button type="button" class="ghost" data-ktvset="#0f7a3d,#f7f7f2,#f7f7f2,#0a8f45">綠</button><button type="button" class="ghost" data-ktvset="#ff7a00,#f7f7f2,#f7f7f2,#e85d00">橘</button><button type="button" class="ghost" data-ktvset="#ffd34d,#f7f7f2,#f7f7f2,#ffd34d">金黃</button><button type="button" class="ghost" data-ktvset="#7a2be0,#f7f7f2,#f7f7f2,#7a2be0">紫</button></div>
+    <div class="cols"><b>歌詞影片</b><label>歌名 <input type="color" id="c_lt"></label><label>歌詞（還沒唱） <input type="color" id="c_lu"></label><label>歌詞（唱過） <input type="color" id="c_ls"></label><label><input type="checkbox" id="c_lAuto"> 唱過的跟封面配色</label></div>
+    <div class="row"><button type="button" id="btnColReset" class="ghost">全部恢復預設</button><span class="hint">字的外框會自動配黑或白。字幕做好後在預覽馬上看得到。</span></div>
+  </details>
+  <details><summary>看 KTV 字體的樣子</summary><img id="fontPv" src="fonts/preview.png?v=2.1" alt="KTV 字體預覽" loading="lazy"><p class="hint">「歌名字體」包含演唱、作詞、作曲。字幕做好後按「看 KTV」，換字體會馬上看到。</p></details>
   <details><summary>自動翻英文、寫文案（要 Gemini 免費金鑰，不填也能做影片）</summary>
     <p class="hint">到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> 按「Create API key」，把那串字貼在這裡。金鑰只存在你這台電腦的瀏覽器；用的時候只會把歌名和歌詞傳給 Google。</p>
     <label>Gemini 金鑰<input id="gkey" type="password" autocomplete="off"></label>
@@ -105,6 +110,6 @@
   <form method="dialog"><button class="main">知道了</button></form>
 </dialog>
 <input id="logoFile" type="file" accept="image/*" hidden>
-<script type="module" src="app.mjs?v=2.0"></script>
+<script type="module" src="app.mjs?v=2.1"></script>
 </body>
 </html>

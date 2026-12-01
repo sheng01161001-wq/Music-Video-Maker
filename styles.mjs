@@ -1,6 +1,6 @@
 // 影片樣式。on：有沒有放進選單（先給使用者看預覽，挑了才打開）
-import { NB, FPS } from './audio.mjs?v=2.0';
-import { Scene, FONT, canvas, makeBg, drawLogo, accentOf, blurImg, rgb2hsv, hsv2rgb } from './draw.mjs?v=2.0';
+import { NB, FPS } from './audio.mjs?v=2.1';
+import { Scene, FONT, canvas, makeBg, drawLogo, accentOf, blurImg, rgb2hsv, hsv2rgb, edgeOf, darkEdge } from './draw.mjs?v=2.1';
 
 export const STYLES = [
   { id: 'ring', name: '頻譜圈（原本的）', on: true },
@@ -42,8 +42,8 @@ class Base extends Scene {
   bands(t) { const f = Math.min(this.spec.length / NB - 1, Math.max(0, Math.floor(t * FPS))) * NB; return this.spec.subarray(f, f + NB); }
   bass(t) { const v = this.bands(t); let m = 0; for (let i = 0; i < 6; i++) m += v[i] / 6; return m || 0; }
   title2(x, X, Y, size, max, align = 'center') {
-    x.textAlign = align; x.textBaseline = 'middle'; x.fillStyle = '#fff'; const s = fitText(x, this.title, size, max); x.fillText(this.title, X, Y);
-    if (this.artist) { x.fillStyle = 'rgba(255,255,255,.72)'; fitText(x, this.artist, size * 0.5, max); x.fillText(this.artist, X, Y + s * 1.0); }
+    x.textAlign = align; x.textBaseline = 'middle'; x.fillStyle = this.cT; const s = fitText(x, this.title, size, max); darkEdge(x, this.title, X, Y, s); x.fillText(this.title, X, Y);
+    if (this.artist) { x.globalAlpha *= 0.75; const f2 = fitText(x, this.artist, size * 0.5, max); darkEdge(x, this.artist, X, Y + s, f2); x.fillText(this.artist, X, Y + s); x.globalAlpha /= 0.75; }
   }
   draw(x, t, fade = 1) {
     x.drawImage(this.bg, 0, 0, this.W, this.H); x.save(); this.scene(x, t); x.restore();
@@ -93,12 +93,12 @@ class Player extends Base {
 class Scroll extends Base {
   setup() {
     this.lyrics = false; const { W, H, p } = this; this.lw2 = p ? W * 0.78 : W * 0.48; this.lx = p ? W * 0.07 : W * 0.43; this.fs = p ? 66 : 58; this.ycen = p ? H * 0.6 : H * 0.5; this.lineH = this.fs * 2;
-    this.imgs = new Map(); this.st = this.cues.map(c => c.s);
+    this.imgs = new Map(); this.cs2 = this.colors?.ls || this.cU; this.st = this.cues.map(c => c.s);
   }
-  lineImg(i) {
-    let g = this.imgs.get(i); if (g) return g; const c = this.cues[i], m = canvas(4, 4).getContext('2d'); let fs = fitText(m, c.text, this.fs, this.lw2);
-    const w = m.measureText(c.text).width + 16, k = canvas(w, fs * 1.7), x = k.getContext('2d'); x.font = `${fs}px ${FONT}`; x.textBaseline = 'middle'; x.fillStyle = x.strokeStyle = '#fff'; x.lineWidth = 1.6; x.strokeText(c.text, 8, k.height / 2); x.fillText(c.text, 8, k.height / 2);
-    g = { k, w, h: k.height }; if (this.imgs.size > 24) this.imgs.delete(this.imgs.keys().next().value); this.imgs.set(i, g); return g;
+  lineImg(i, sung) {
+    const key = i * 2 + (sung ? 1 : 0); let g = this.imgs.get(key); if (g) return g; const c = this.cues[i], m = canvas(4, 4).getContext('2d'); let fs = fitText(m, c.text, this.fs, this.lw2);
+    const w = m.measureText(c.text).width + 16, k = canvas(w, fs * 1.7), x = k.getContext('2d'); x.font = `${fs}px ${FONT}`; x.textBaseline = 'middle'; x.fillStyle = x.strokeStyle = sung ? this.cs2 : this.cU; darkEdge(x, c.text, 8, k.height / 2, fs); x.lineWidth = 1.6; x.strokeText(c.text, 8, k.height / 2); x.fillText(c.text, 8, k.height / 2);
+    g = { k, w, h: k.height }; if (this.imgs.size > 30) this.imgs.delete(this.imgs.keys().next().value); this.imgs.set(key, g); return g;
   }
   scene(x, t) {
     const { W, H, p } = this, s = p ? 430 : 520, X = p ? W * 0.07 : W * 0.08, Y = p ? H * 0.075 : H * 0.17; this.roundArt(x, X, Y, s, 26);
@@ -110,7 +110,7 @@ class Scroll extends Base {
       const y = this.ycen + (i - pos) * this.lineH; if (y < top - 60 || y > bot + 60) continue;
       const g = this.lineImg(i), on = i === cur, sc = on ? 1 + 0.1 * ease : i === cur - 1 ? 1.1 - 0.1 * ease : 1, edge = Math.max(0, Math.min(1, (y - top) / 120, (bot - y) / 120));
       x.globalAlpha = edge * (on ? 0.4 + 0.1 * ease : Math.max(0.14, 0.4 - Math.abs(i - pos) * 0.06)); x.drawImage(g.k, this.lx, y - g.h * sc / 2, g.w * sc, g.h * sc);
-      if (on) { const f = this.ratio(i, t); if (f > 0) { x.save(); x.globalAlpha = edge; x.beginPath(); x.rect(this.lx, y - g.h, (g.w - 8) * sc * f + 8, g.h * 2); x.clip(); x.drawImage(g.k, this.lx, y - g.h * sc / 2, g.w * sc, g.h * sc); x.restore(); } }
+      if (on) { const f = this.ratio(i, t); if (f > 0) { x.save(); x.globalAlpha = edge; x.beginPath(); x.rect(this.lx, y - g.h, (g.w - 8) * sc * f + 8, g.h * 2); x.clip(); x.drawImage(this.lineImg(i, true).k, this.lx, y - g.h * sc / 2, g.w * sc, g.h * sc); x.restore(); } }
     }
     x.globalAlpha = 1;
   }
@@ -148,7 +148,7 @@ class Type extends Base {
     x.font = `${size}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
     lines.forEach((l, n) => {
       const a = [...l], ws = a.map(q => x.measureText(q).width), tw = ws.reduce((u, v) => u + v, 0); let X = (W - tw) / 2, Y = H / 2 + (n - (lines.length - 1) / 2) * size * 1.2;
-      a.forEach((q, z) => { const age = (done - idx) * 0.9, on = age > 0, pop = on ? 1 + 0.32 * Math.exp(-age * 2.4) : 0.94; x.save(); x.translate(X + ws[z] / 2, Y); x.scale(pop, pop); x.strokeStyle = 'rgba(0,0,0,.75)'; x.lineWidth = size * 0.09; x.strokeText(q, 0, 0); x.fillStyle = on ? '#fff' : 'rgba(255,255,255,.28)'; x.strokeStyle = x.fillStyle; x.lineWidth = size * 0.03; x.strokeText(q, 0, 0); x.fillText(q, 0, 0); x.restore(); X += ws[z]; idx++; });
+      a.forEach((q, z) => { const age = (done - idx) * 0.9, on = age > 0, pop = on ? 1 + 0.32 * Math.exp(-age * 2.4) : 0.94; x.save(); x.translate(X + ws[z] / 2, Y); x.scale(pop, pop); x.strokeStyle = edgeOf(on ? (this.colors?.ls || this.cU) : this.cU, 0.75); x.lineWidth = size * 0.09; x.strokeText(q, 0, 0); x.globalAlpha = on ? 1 : 0.3; x.fillStyle = x.strokeStyle = on ? (this.colors?.ls || this.cU) : this.cU; x.lineWidth = size * 0.03; x.strokeText(q, 0, 0); x.fillText(q, 0, 0); x.restore(); X += ws[z]; idx++; });
     });
     if (c.en) { x.fillStyle = 'rgba(255,255,255,.85)'; fitText(x, c.en, 40, W * 0.86); x.fillText(c.en, W / 2, H * 0.9); }
   }
@@ -172,7 +172,7 @@ class Vhs extends Base {
     const y = ((t * 0.13) % 1.2 - 0.1) * H; x.fillStyle = 'rgba(255,255,255,.07)'; x.fillRect(0, y, W, H * 0.06); for (let i = 0; i < 14; i++) { x.fillStyle = `rgba(255,255,255,${0.12 * Math.abs(Math.sin(i * 7 + t * 40))})`; x.fillRect(0, y + i * 5, W, 1.5); }
     const m = p ? 60 : 80, mm = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`, f = p ? 46 : 44; x.textBaseline = 'top'; x.font = `bold ${f}px Consolas,monospace`; x.fillStyle = '#fff'; x.textAlign = 'left'; x.fillText('PLAY ▶', m, p ? 170 : m); x.fillText('SP ' + mm, m, (p ? 170 : m) + f * 1.3);
     if (Math.floor(t * 1.4) % 2 === 0) { x.fillStyle = '#ff3b3b'; x.beginPath(); x.arc(m + 14, H - (p ? 250 : 120), 14, 0, 7); x.fill(); } x.fillStyle = '#fff'; x.fillText('REC', m + 44, H - (p ? 272 : 142));
-    const s = fitText(x, this.title, p ? 110 : 110, W * 0.8); x.textAlign = 'center'; x.textBaseline = 'middle'; const ty = p ? H * 0.42 : H * 0.44; x.globalCompositeOperation = 'lighter'; x.fillStyle = '#ff2a6d'; x.fillText(this.title, W / 2 - 5 - j * 0.4, ty); x.fillStyle = '#05d9e8'; x.fillText(this.title, W / 2 + 5 + j * 0.4, ty); x.globalCompositeOperation = 'source-over'; x.fillStyle = 'rgba(255,255,255,.9)'; x.fillText(this.title, W / 2, ty); if (this.artist) { x.font = `${s * 0.45}px ${FONT}`; x.fillText(this.artist, W / 2, ty + s); }
+    const s = fitText(x, this.title, p ? 110 : 110, W * 0.8); x.textAlign = 'center'; x.textBaseline = 'middle'; const ty = p ? H * 0.42 : H * 0.44; x.globalCompositeOperation = 'lighter'; x.fillStyle = '#ff2a6d'; x.fillText(this.title, W / 2 - 5 - j * 0.4, ty); x.fillStyle = '#05d9e8'; x.fillText(this.title, W / 2 + 5 + j * 0.4, ty); x.globalCompositeOperation = 'source-over'; x.fillStyle = this.cT; x.globalAlpha = 0.9; x.fillText(this.title, W / 2, ty); x.globalAlpha = 1; if (this.artist) { x.font = `${s * 0.45}px ${FONT}`; x.fillText(this.artist, W / 2, ty + s); }
   }
   over(x) { x.drawImage(this.lines2, 0, 0); }
 }
