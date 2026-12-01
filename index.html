@@ -7,10 +7,10 @@
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#12141f">
-<link rel="stylesheet" href="style.css?v=1.5">
+<link rel="stylesheet" href="style.css?v=1.6">
 </head>
 <body>
-<header><h1>🎵 音樂影片產生器</h1><span id="ver"></span><span class="sp"></span><button id="btnHelp" class="ghost">使用說明</button></header>
+<header><h1>🎵 音樂影片產生器</h1><span id="ver"></span><label id="devBox">裝置 <select id="device"><option value="auto">自動</option><option value="pc">電腦</option><option value="phone">手機</option></select> <b id="devNow"></b></label><span class="sp"></span><button id="btnHelp" class="ghost">使用說明</button></header>
 <main>
 <section id="warn" class="card bad" hidden></section>
 
@@ -39,7 +39,9 @@
   <div class="checks">
     <label><input type="checkbox" id="oYT" checked> YouTube 整首（橫式）</label>
     <label><input type="checkbox" id="oDY" checked> 抖音整首（直式）</label>
-    <label><input type="checkbox" id="oCH" checked> 抖音副歌片段</label>
+    <label><input type="checkbox" id="oCH" checked> 剪輯片段</label>
+    <label>剪哪一段 <select id="clipMode"><option value="auto">自動抓副歌</option><option value="manual">我自己選</option></select></label>
+    <label id="styleBox" hidden>影片樣式 <select id="style"></select></label>
     <label><input type="checkbox" id="oKTV" checked> KTV 伴奏（去主唱、留和聲＋歌詞檔）</label>
     <label><input type="checkbox" id="oKTVV" checked> KTV 影片（橫式、配伴奏、逐字變色）</label>
     <label>KTV 唱過的顏色 <select id="ktvColor"><option value="blue">藍色</option><option value="pink">桃紅</option><option value="cover">跟封面配色</option></select></label>
@@ -66,7 +68,7 @@
       <audio id="au" controls></audio>
       <div class="row"><button id="pvYT" class="ghost">看橫式</button><button id="pvDY" class="ghost">看直式</button><button id="pvK" class="ghost">看 KTV</button><button id="btnTap">⌨ 邊聽邊按空白鍵對時間</button></div>
       <p class="hint" id="tapHint" hidden></p>
-      <div class="row chorus">副歌從第 <input id="chA" type="number" min="1"> 句到第 <input id="chB" type="number" min="1"> 句 <span id="chT" class="hint"></span></div>
+      <div id="clipBox"><h3>✂ 剪輯段落</h3><div id="clips"></div><div class="row"><button id="btnClip" class="ghost">＋ 加一段</button><button id="btnClipAuto" class="ghost">換回自動副歌</button></div></div>
     </div>
     <div class="tblwrap">
       <p class="hint">紅底＝程式沒把握，請聽一下。▶ 從這句播；🕘 把這句開始時間改成現在播放的位置。改完再按下面的「重新產生影片」。</p>
@@ -98,6 +100,6 @@
   <form method="dialog"><button class="main">知道了</button></form>
 </dialog>
 <input id="logoFile" type="file" accept="image/*" hidden>
-<script type="module" src="app.mjs?v=1.5"></script>
+<script type="module" src="app.mjs?v=1.6"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // 畫面：背景、標題、LOGO、頻譜圈、歌詞（預覽和出片共用，主程式與背景工作都能跑）
-import { NB, FPS } from './audio.mjs?v=1.5';
-import { units, unitAt } from './ktvtime.mjs?v=1.5';
+import { NB, FPS } from './audio.mjs?v=1.6';
+import { units, unitAt } from './ktvtime.mjs?v=1.6';
 export const FONT = '"MV Zen","MV Jason","Microsoft JhengHei",sans-serif', EM = 0.69, F = FONT;   // EM：換算成跟原本影片一樣的字級
 
 let fontsReady;
@@ -184,7 +184,7 @@ export class Scene {
       const sp = chars.map((q, k) => q === ' ' ? k : -1).filter(k => k > 0);
       if (sp.length) { const b = sp.reduce((a, k) => Math.abs(k - chars.length / 2) < Math.abs(a - chars.length / 2) ? k : a); parts = [chars.slice(0, b).join(''), chars.slice(b + 1).join('')]; }
     }
-    let fs = L.fs * EM * 1.06; const mk = canvas(4, 4).getContext('2d');
+    let fs = L.fs * EM * 1.06 * (this.big || 1); const mk = canvas(4, 4).getContext('2d');
     const setF = (x, f) => { x.font = `${f}px ${F}`; x.letterSpacing = '3px'; };
     setF(mk, fs); const ww = Math.max(...parts.map(t => mk.measureText(t).width)); if (ww > W * 0.9) { fs *= W * 0.9 / ww; setF(mk, fs); }
     const lh = fs * 1.4, hh = Math.ceil(parts.length * lh + 40), rows = parts.map(t => ({ t, w: mk.measureText(t).width, n: [...t].filter(q => q.trim()).length }));
@@ -207,6 +207,11 @@ export class Scene {
     if (this.cache.size > 12) this.cache.delete(this.cache.keys().next().value);
     this.cache.set(i, g); return g;
   }
+  /** 這句唱到幾成 */
+  ratio(i, t) {
+    const q = this.cues[i], n = [...q.text].filter(c => c.trim()).length || 1;
+    return Math.max(0, Math.min(1, q.ct?.length ? sungChars(q, t) / n : (t - q.s + 0.15) / Math.max(0.5, (q.e - q.s) * 0.92)));
+  }
   draw(x, t, fade = 1) {
     const { W, H, L, bg } = this;
     x.drawImage(bg, 0, 0, W, H);
@@ -220,10 +225,14 @@ export class Scene {
     }
     if ('filter' in x) { x.filter = 'blur(6px)'; x.drawImage(this.ring, L.cx - c, L.cy - c); x.filter = 'none'; }
     x.drawImage(this.ring, L.cx - c, L.cy - c);
-    // 歌詞
+    this.drawLyrics(x, t);
+    if (fade < 1) { x.fillStyle = `rgba(0,0,0,${1 - fade})`; x.fillRect(0, 0, W, H); }
+  }
+  drawLyrics(x, t) {
+    const { W, H, L } = this;
     for (let i = 0; i < this.cues.length; i++) {
       const q = this.cues[i], s = q.s - 0.15; if (s > t) break; const e = this.end(i); if (t >= e) continue;
-      const g = this.cueImg(i), al = Math.max(0, Math.min(1, (t - s) / 0.2, (e - t) / 0.2)), ly = (this.hasEn ? L.lyEn : L.ly), y = ly - g.hh / 2;
+      const g = this.cueImg(i), al = Math.max(0, Math.min(1, (t - s) / 0.2, (e - t) / 0.2)), ly = this.lyY || (this.hasEn ? L.lyEn : L.ly), y = ly - g.hh / 2;
       x.globalAlpha = al; x.drawImage(g.white, 0, y);
       let done = q.ct?.length ? sungChars(q, t) : Math.max(0, t - s) / (Math.max(0.5, (q.e - q.s) * 0.92)) * g.tot;
       g.rows.forEach((w, n) => {
@@ -234,6 +243,5 @@ export class Scene {
       if (g.en) x.drawImage(g.en, 0, ly + g.rows.length * g.lh / 2 + (H > W ? 16 : 8));
       x.globalAlpha = 1;
     }
-    if (fade < 1) { x.fillStyle = `rgba(0,0,0,${1 - fade})`; x.fillRect(0, 0, W, H); }
   }
 }

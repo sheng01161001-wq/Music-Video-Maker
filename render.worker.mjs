@@ -1,14 +1,15 @@
 // 出片（背景工作）：一格一格畫 → 壓成 MP4
-import { Scene, loadFonts } from './draw.mjs?v=1.5';
-import { KtvScene } from './ktvdraw.mjs?v=1.5';
-import { SR, FPS } from './audio.mjs?v=1.5';
-import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=1.5';
+import { loadFonts } from './draw.mjs?v=1.6';
+import { makeScene } from './styles.mjs?v=1.6';
+import { KtvScene } from './ktvdraw.mjs?v=1.6';
+import { SR, FPS } from './audio.mjs?v=1.6';
+import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=1.6';
 
 self.onmessage = async ({ data: o }) => {
   try {
     await loadFonts(self.location.href);
     const { W, H, L, R, start, dur, fade } = o;
-    const sc = o.ktv ? new KtvScene(o) : new Scene(o), cv = new OffscreenCanvas(W, H), x = cv.getContext('2d', { alpha: false });
+    const sc = o.ktv ? new KtvScene(o) : makeScene(o), cv = new OffscreenCanvas(W, H), x = cv.getContext('2d', { alpha: false });
     if (!(await canEncodeVideo('avc', { width: W, height: H, bitrate: 5e6 }))) throw new Error('這個瀏覽器不能壓 H.264 影片，請改用電腦版 Chrome 或 Edge');
     const acodec = (await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SR, bitrate: 192000 })) ? 'aac' : 'opus';
     const out = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
