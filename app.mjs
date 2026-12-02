@@ -1,15 +1,15 @@
 // SONOVIA 聲音與視界（音樂影片產生器）：主流程
-import * as AU from './audio.mjs?v=3.6';
-import * as AL from './align.mjs?v=3.6';
-import { autoCover, loadFonts, setFonts } from './draw.mjs?v=3.6';
-import { fillCt, retime } from './ktvtime.mjs?v=3.6';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=3.6';
-import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=3.6';
-import { fontUI } from './fontui.mjs?v=3.6';
-import { startBg } from './bg.mjs?v=3.6';
-import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=3.6';
+import * as AU from './audio.mjs?v=3.7';
+import * as AL from './align.mjs?v=3.7';
+import { autoCover, loadFonts, setFonts } from './draw.mjs?v=3.7';
+import { fillCt, retime } from './ktvtime.mjs?v=3.7';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=3.7';
+import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=3.7';
+import { fontUI } from './fontui.mjs?v=3.7';
+import { startBg } from './bg.mjs?v=3.7';
+import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=3.7';
 
-const VERSION = '3.6';
+const VERSION = '3.7';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, copyEd: {}, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -182,7 +182,7 @@ async function setCover(b) { S.cover = await bmp(b); S.coverBlob = b; S.coverN =
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=3.6');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=3.7');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) await setCover(new Blob([im.data], { type: im.mimeType }));
     inp.dispose?.();
@@ -295,10 +295,10 @@ async function prepare() {
     if (a.dur < 3) throw new Error('音檔太短了');
     check(); const y = AU.toMono(a.L, a.R);
     a.pw = []; for (let k = 0; k < a.dur; k++) { let s = 0; for (let i = k * AU.SR; i < Math.min(y.length, (k + 1) * AU.SR); i += 8) s += y[i] * y[i]; a.pw.push(s); }
-    a.pk = peaksOf(y); S.spec = await AU.spectrum(y, q => prog('分析音樂', q)); check(); a.y16 = await AU.to16k(y); S.audio = a;
+    a.pk = peaksOf(y); S.spec = await AU.spectrum(y, q => prog('分析音樂', q)); check(); a.y16 = await AU.to16k(y); if (PHONE && a.dur < 900 && !/\.wav$/i.test(S.file.name)) a.pv = AU.monoWav(y); S.audio = a;   // 手機預覽用 WAV，秒數才準（太長的不做，免得佔記憶體）
   }
   await saveJob();
-  if (!S.au || S.auFile !== S.file) { if (S.au) URL.revokeObjectURL(S.au); S.au = URL.createObjectURL(S.audio.src); S.auFile = S.file; $('au').src = S.au; }
+  if (!S.au || S.auFile !== S.file) { if (S.au) URL.revokeObjectURL(S.au); S.au = URL.createObjectURL(S.audio.pv || S.audio.src); S.auFile = S.file; $('au').src = S.au; }
   check(); await loadFonts(import.meta.url); await useFonts(); check();
 }
 async function subtitles(force) {

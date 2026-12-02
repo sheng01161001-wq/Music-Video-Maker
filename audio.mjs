@@ -3,7 +3,7 @@ export const SR = 44100, FPS = 30;
 
 // 瀏覽器不能直接讀的（部分 MP4、MOV、MKV），把裡面的聲音一段一段拆出來
 async function demux(file) {
-  const { Input, ALL_FORMATS, BlobSource, AudioBufferSink } = await import('./lib/mediabunny.min.mjs?v=3.6');
+  const { Input, ALL_FORMATS, BlobSource, AudioBufferSink } = await import('./lib/mediabunny.min.mjs?v=3.7');
   const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
   try {
     const tr = await inp.getPrimaryAudioTrack(); if (!tr) throw new Error('這個檔案裡沒有聲音');
@@ -29,7 +29,7 @@ async function stereo(a) {
 const VIDEO = /\.(mp4|m4v|mov|webm|mkv)$/i;
 /** 影片：不整個讀進記憶體，只把聲音那一軌原封不動拆成小檔（不用重新壓，很快） */
 async function pullAudio(file, onP) {
-  const { Input, ALL_FORMATS, BlobSource, Output, Mp4OutputFormat, BufferTarget, Conversion } = await import('./lib/mediabunny.min.mjs?v=3.6');
+  const { Input, ALL_FORMATS, BlobSource, Output, Mp4OutputFormat, BufferTarget, Conversion } = await import('./lib/mediabunny.min.mjs?v=3.7');
   const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
   try {
     const tr = await inp.getPrimaryAudioTrack(); if (!tr) throw new Error('這個檔案裡沒有聲音');
@@ -63,6 +63,13 @@ export function wavBlob(L, R) {
   return new Blob([h.buffer, d], { type: 'audio/wav' });
 }
 
+/** 手機預覽用：單聲道 16 位元 WAV（手機播 MP3 時「播到第幾秒」常常不準，越後面差越多；WAV 一定準） */
+export function monoWav(y, sr = SR) {
+  const n = y.length, h = new DataView(new ArrayBuffer(44)), d = new Int16Array(n), put = (o, s) => { for (let i = 0; i < s.length; i++) h.setUint8(o + i, s.charCodeAt(i)); };
+  put(0, 'RIFF'); h.setUint32(4, 36 + n * 2, true); put(8, 'WAVEfmt '); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true); h.setUint32(24, sr, true); h.setUint32(28, sr * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); put(36, 'data'); h.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) d[i] = Math.max(-1, Math.min(1, y[i])) * 32767;
+  return new Blob([h.buffer, d], { type: 'audio/wav' });
+}
 /** 省記憶體：出片用的聲音存成 16 位元 */
 export function toI16(a) { const o = new Int16Array(a.length); for (let i = 0; i < a.length; i++) o[i] = Math.max(-32768, Math.min(32767, Math.round(a[i] * 32767))); return o; }
 export function toMono(L, R) {
