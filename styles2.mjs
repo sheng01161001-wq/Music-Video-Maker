@@ -1,7 +1,7 @@
 // 第二批影片樣式（2026-12-01 看 YouTube 常見的音樂影片樣式做的，圖案全部自己畫）
-import { NB, FPS } from './audio.mjs?v=3.4';
-import { FONT, TFONT, TW, CUSTOM, canvas, blurImg, rgb2hsv, hsv2rgb, darkEdge } from './draw.mjs?v=3.4';
-import { Base, rgba, coverFit, shade, deep, fitText } from './stylebase.mjs?v=3.4';
+import { NB, FPS } from './audio.mjs?v=3.5';
+import { FONT, TFONT, TW, CUSTOM, canvas, blurImg, rgb2hsv, hsv2rgb, darkEdge } from './draw.mjs?v=3.5';
+import { Base, rgba, coverFit, shade, deep, fitText } from './stylebase.mjs?v=3.5';
 
 export const STYLES2 = [
   { id: 'neon', name: '霓虹隧道', on: true },

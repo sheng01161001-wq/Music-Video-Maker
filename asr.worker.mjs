@@ -1,7 +1,7 @@
 // 聽歌（背景工作）：Whisper 語音辨識，全部在自己電腦跑，音檔不會上傳
 import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 
-import { dir, nameOf, getFile, save, download } from './models.mjs?v=3.4';
+import { dir, nameOf, getFile, save, download } from './models.mjs?v=3.5';
 if (self.crossOriginIsolated && env.backends?.onnx?.wasm) env.backends.onnx.wasm.numThreads = Math.max(1, Math.min(8, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
 env.allowLocalModels = false; env.useBrowserCache = false;
 // 不能寫成頂層 await：會漏掉主程式第一個訊息
@@ -33,7 +33,9 @@ async function prefetch(model, names) {
 
 let pipe, calls = 0, total = 1, report = false;
 let onGpu = false, perChar = true, lv = 0;
-const SMALLER = 'onnx-community/whisper-base_timestamped';   // 手機記憶體不夠時用的更小模型（約 80～130 MB）
+// 手機：whisper-small（約 300 MB）讀進記憶體會膨脹好幾倍，手機會直接把網頁關掉，所以手機一律從小模型開始
+const BASE = 'onnx-community/whisper-base_timestamped';   // 約 76～90 MB
+const TINY = 'onnx-community/whisper-tiny_timestamped';   // 約 40～55 MB（還是當掉才用）
 async function load(noGpu, lite) {
   let gpu = null; try { gpu = noGpu ? null : await navigator.gpu?.requestAdapter(); if (gpu?.info?.isFallbackAdapter) gpu = null; } catch { }
   const files = {};
@@ -42,17 +44,24 @@ async function load(noGpu, lite) {
     const v = Object.values(files); postMessage({ load: v.reduce((a, b) => a + b[0], 0), size: v.reduce((a, b) => a + b[1], 0) });
   };
   const make = (m, device, dtype) => pipeline('automatic-speech-recognition', m, { device, dtype, progress_callback });
-  if (gpu && lite && lv > 1) gpu = null;   // 之前當掉兩次：改用處理器（慢，但最省）
-  if (gpu && lite) {   // 手機：小模型（約 220～300 MB）
-    const f16 = gpu.features.has('shader-f16'), m = lv ? SMALLER : 'onnx-community/whisper-small_timestamped', e = 'q4', d = f16 ? 'q4f16' : 'q4';
-    await prefetch(m, [`encoder_model_${e}.onnx`, `decoder_model_merged_${d}.onnx`]);
-    try { pipe = await make(m, 'webgpu', { encoder_model: e, decoder_model_merged: d }); onGpu = true; } catch (e) { console.warn('顯示晶片模式失敗', e.message); }
+  // 手機分三級（之前當掉一次就降一級）：0＝base 用顯示晶片、1＝base 用處理器、2＝tiny 用處理器；沒有顯示晶片就從 base 處理器開始
+  const liteG = !!gpu?.features.has('shader-f16');   // 沒有半精度的顯示晶片，檔案反而比較大，手機改用處理器
+  const liteM = lv >= 2 || (lv >= 1 && !liteG) ? TINY : BASE;
+  if (gpu && lite && (lv >= 1 || !liteG)) gpu = null;
+  if (gpu && lite) {
+    const e = 'q4', d = 'q4f16';
+    await prefetch(liteM, [`encoder_model_${e}.onnx`, `decoder_model_merged_${d}.onnx`]);
+    try { pipe = await make(liteM, 'webgpu', { encoder_model: e, decoder_model_merged: d }); onGpu = true; } catch (e) { console.warn('顯示晶片模式失敗', e.message); }
   } else if (gpu) {
     const d = gpu.features.has('shader-f16') ? 'q4f16' : 'q4';
     await prefetch('onnx-community/whisper-large-v3-turbo_timestamped', [`encoder_model_${d}.onnx`, `decoder_model_merged_${d}.onnx`]);
     try { pipe = await make('onnx-community/whisper-large-v3-turbo_timestamped', 'webgpu', { encoder_model: d, decoder_model_merged: d }); onGpu = true; } catch (e) { console.warn('顯示卡模式失敗', e.message); }
   }
-  if (!pipe) { postMessage({ slow: true }); pipe = await make(lite && lv ? SMALLER : 'onnx-community/whisper-small_timestamped', 'wasm', { encoder_model: 'q8', decoder_model_merged: 'q8' }); }
+  if (!pipe) {
+    postMessage({ slow: true }); const m = lite ? liteM : 'onnx-community/whisper-small_timestamped';
+    await prefetch(m, ['encoder_model_quantized.onnx', 'decoder_model_merged_quantized.onnx']);
+    pipe = await make(m, 'wasm', { encoder_model: 'q8', decoder_model_merged: 'q8' });
+  }
   const tok = pipe.tokenizer, cw = tok.combineTokensIntoWords.bind(tok);   // 預設會把整句中文黏成一塊，改成逐字
   tok.combineTokensIntoWords = (t, l, ...r) => cw(t, perChar ? 'chinese' : l, ...r);
   const g = pipe.model.generate.bind(pipe.model);

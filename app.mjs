@@ -1,15 +1,15 @@
 // SONOVIA 聲音與視界（音樂影片產生器）：主流程
-import * as AU from './audio.mjs?v=3.4';
-import * as AL from './align.mjs?v=3.4';
-import { autoCover, loadFonts, setFonts } from './draw.mjs?v=3.4';
-import { fillCt, retime } from './ktvtime.mjs?v=3.4';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=3.4';
-import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=3.4';
-import { fontUI } from './fontui.mjs?v=3.4';
-import { startBg } from './bg.mjs?v=3.4';
-import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=3.4';
+import * as AU from './audio.mjs?v=3.5';
+import * as AL from './align.mjs?v=3.5';
+import { autoCover, loadFonts, setFonts } from './draw.mjs?v=3.5';
+import { fillCt, retime } from './ktvtime.mjs?v=3.5';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=3.5';
+import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=3.5';
+import { fontUI } from './fontui.mjs?v=3.5';
+import { startBg } from './bg.mjs?v=3.5';
+import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=3.5';
 
-const VERSION = '3.4';
+const VERSION = '3.5';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, copyEd: {}, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -182,7 +182,7 @@ async function setCover(b) { S.cover = await bmp(b); S.coverBlob = b; S.coverN =
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=3.4');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=3.5');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) await setCover(new Blob([im.data], { type: im.mimeType }));
     inp.dispose?.();
@@ -799,13 +799,14 @@ $('btnSaveAll').onclick = async () => {
 };
 
 // ---------- 開場 ----------
+const LV_NEW = LS.getItem('mv.lvv') !== '3.5'; if (LV_NEW) { LS.removeItem('mv.lv'); LS.removeItem('mv.lvN'); LS.setItem('mv.lvv', '3.5'); }   // v3.5 手機模型改小，以前的降級紀錄作廢（舊版當掉也不算）
 // 上次做到一半被關掉（手機記憶體不夠、滑掉）：說清楚停在哪，手機可以接著做
 (async () => {
   let r = null; try { r = JSON.parse(LS.getItem('mv.run') || 'null'); } catch { } if (!r) return;
   try { if ((await navigator.locks.query()).held.some(l => l.name === 'mv.run')) return; } catch { }   // 另一個分頁正在做
   LS.removeItem('mv.run'); if (Date.now() - r.t > 7 * 864e5) return;
   let tip = '';
-  if (LITE && /聽歌|語音辨識|補聽/.test(r.msg)) { const n = (+LS.getItem('mv.lvN') || 0) + (LS.getItem('mv.asr') ? 1 : 2), lv = Math.min(2, (+LS.getItem('mv.lv') || 0) + (n > 1 ? 1 : 0)); LS.setItem('mv.lvN', n > 1 ? 0 : n); LS.setItem('mv.lv', lv); tip = n < 2 ? '' : lv === 1 ? '這次會改用比較小的語音模型' : '這次會改用最省記憶體的方式聽歌（比較慢）'; }
+  if (LITE && !LV_NEW && /聽歌|語音辨識|補聽/.test(r.msg)) { const n = (+LS.getItem('mv.lvN') || 0) + (LS.getItem('mv.asr') ? 1 : 2), lv = Math.min(2, (+LS.getItem('mv.lv') || 0) + (n > 1 ? 1 : 0)); LS.setItem('mv.lvN', n > 1 ? 0 : n); LS.setItem('mv.lv', lv); tip = n < 2 ? '' : lv === 1 ? '這次會改用更省記憶體的方式聽歌（比較慢）' : '這次會改用最小的語音模型'; }
   const can = LITE && JOB.song && await kv('readonly', s => s.count('job.song')).catch(() => 0);
   liveNote('fail', '剛才做到一半，網頁被關掉了', `⚠ 停在「${r.msg}」，多半是手機記憶體不夠。${tip}${can ? (tip ? '。' : '') + '按「接著做」會從做完的地方繼續' : '請把檔案再丟一次'}；先關掉其他 App 會更穩`);
   $('liveGo').hidden = !can;

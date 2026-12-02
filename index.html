@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SONOVIA 聲音與視界</title>
-<link rel="icon" href="icon-192.png?v=3.4">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.4">
+<link rel="icon" href="icon-192.png?v=3.5">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.5">
 <meta name="apple-mobile-web-app-title" content="SONOVIA">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="style.css?v=3.4">
+<link rel="stylesheet" href="style.css?v=3.5">
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
-<header><h1><img src="logo.webp?v=3.4" alt="SONOVIA 聲音與視界" width="1000" height="593"></h1><div class="tool"><span id="ver"></span><label id="devBox">裝置 <select id="device"><option value="auto">自動</option><option value="pc">電腦</option><option value="phone">手機</option></select> <b id="devNow"></b></label><button id="btnHelp" class="ghost">使用說明</button></div></header>
+<header><h1><img src="logo.webp?v=3.5" alt="SONOVIA 聲音與視界" width="1000" height="593"></h1><div class="tool"><span id="ver"></span><label id="devBox">裝置 <select id="device"><option value="auto">自動</option><option value="pc">電腦</option><option value="phone">手機</option></select> <b id="devNow"></b></label><button id="btnHelp" class="ghost">使用說明</button></div></header>
 <main>
 <section id="warn" class="card bad" hidden></section>
 
@@ -151,7 +151,7 @@
   <ol>
     <li>用電腦的 <b>Chrome 或 Edge</b> 打開。手機也可以，但比較慢、品質差一點；做的時候螢幕要開著，不要切到別的 App；萬一網頁被手機關掉，重新打開按「接著做」就會從做完的地方繼續；畫面最下面會顯示「🟢 正在跑」，秒數有在動就是沒當機。</li>
     <li>把<b>音檔</b>拖進來；有封面照片和歌詞就一起拖（歌詞也可以直接貼上）。</li>
-    <li>按「開始，做到好」。第一次要下載語音辨識檔（電腦約 560 MB、手機約 300 MB），勾 KTV 再多下載去人聲模型（高品質 460 MB、快速 53 MB），之後都不用再下載。</li>
+    <li>按「開始，做到好」。第一次要下載語音辨識檔（電腦約 560 MB、手機約 90 MB），勾 KTV 再多下載去人聲模型（高品質 460 MB、快速 53 MB），之後都不用再下載。</li>
     <li>做好後在最下面下載影片、字幕和文案；「文案與標籤」那一區可以改、可以直接複製。</li>
     <li>字幕有紅底的地方請聽一下，改好再按「產生影片」重做；整首都不準就按「🔁 重新聽一次」。</li>
   </ol>
@@ -169,6 +169,6 @@
   <input id="fFile" type="file" accept=".ttf,.otf,.woff,.woff2" multiple hidden>
 </dialog>
 <input id="logoFile" type="file" accept="image/*" hidden>
-<script type="module" src="app.mjs?v=3.4"></script>
+<script type="module" src="app.mjs?v=3.5"></script>
 </body>
 </html>
