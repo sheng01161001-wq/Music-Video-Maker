@@ -1,15 +1,15 @@
 // SONOVIA 聲音與視界（音樂影片產生器）：主流程
-import * as AU from './audio.mjs?v=3.5';
-import * as AL from './align.mjs?v=3.5';
-import { autoCover, loadFonts, setFonts } from './draw.mjs?v=3.5';
-import { fillCt, retime } from './ktvtime.mjs?v=3.5';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=3.5';
-import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=3.5';
-import { fontUI } from './fontui.mjs?v=3.5';
-import { startBg } from './bg.mjs?v=3.5';
-import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=3.5';
+import * as AU from './audio.mjs?v=3.6';
+import * as AL from './align.mjs?v=3.6';
+import { autoCover, loadFonts, setFonts } from './draw.mjs?v=3.6';
+import { fillCt, retime } from './ktvtime.mjs?v=3.6';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=3.6';
+import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=3.6';
+import { fontUI } from './fontui.mjs?v=3.6';
+import { startBg } from './bg.mjs?v=3.6';
+import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=3.6';
 
-const VERSION = '3.5';
+const VERSION = '3.6';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, copyEd: {}, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -182,7 +182,7 @@ async function setCover(b) { S.cover = await bmp(b); S.coverBlob = b; S.coverN =
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=3.5');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=3.6');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) await setCover(new Blob([im.data], { type: im.mimeType }));
     inp.dispose?.();
@@ -211,11 +211,15 @@ function asrAsk(y, opt) {
       else if (d.slow) log('這台電腦沒有可用的顯示卡加速，聽歌會比較慢', true);
       else if (d.alive) alive();
       else if (d.asr != null) prog('正在聽歌、對字幕時間', d.asr);
+      else if (d.again) {   // 手機第一次下載完：換一個乾淨的背景程式再載入，比較不會被關掉
+        const j = asr.jobs.get(d.id); asr.jobs.delete(d.id); const left = [...asr.jobs.values()]; asr.terminate(); asr = null; left.forEach(k => { try { asrAsk(k.y, { ...k.opt, again: 1 }).then(k.ok, k.no); } catch (e) { k.no(e); } }); prog('語音辨識檔下載好了，重新啟動', 0);
+        if (j) setTimeout(() => { try { asrAsk(j.y, { ...j.opt, again: 1 }).then(j.ok, j.no); } catch (e) { j.no(e); } }, 1500);
+      }
       else if (d.id) { const j = asr.jobs.get(d.id); asr.jobs.delete(d.id); d.error ? j?.no(new Error(d.error)) : j?.ok(d.heard); }
     };
     asr.onerror = e => { const m = new Error('語音辨識開不起來，請確認網路正常再試一次' + (e.message ? `（${e.message}）` : '')); asr?.jobs.forEach(j => j.no(m)); killAsr(); };
   }
-  return new Promise((ok, no) => { const id = ++seq; asr.jobs.set(id, { ok, no }); const c = y.slice(); asr.postMessage({ id, y: c, lang: $('lang').value, lite: LITE, lv: LITE ? +LS.getItem('mv.lv') || 0 : 0, nogpu: S.nogpu, ...opt }, [c.buffer]); });
+  return new Promise((ok, no) => { const id = ++seq; asr.jobs.set(id, { ok, no, y, opt }); const c = y.slice(); asr.postMessage({ id, y: c, lang: $('lang').value, lite: LITE, lv: LITE ? +LS.getItem('mv.lv') || 0 : 0, nogpu: S.nogpu, ...opt }, [c.buffer]); });
 }
 function killAsr() { if (asr) { asr.terminate(); asr.jobs.forEach(j => j.no(new Stop('已停止'))); asr = null; } }
 
@@ -799,7 +803,7 @@ $('btnSaveAll').onclick = async () => {
 };
 
 // ---------- 開場 ----------
-const LV_NEW = LS.getItem('mv.lvv') !== '3.5'; if (LV_NEW) { LS.removeItem('mv.lv'); LS.removeItem('mv.lvN'); LS.setItem('mv.lvv', '3.5'); }   // v3.5 手機模型改小，以前的降級紀錄作廢（舊版當掉也不算）
+const LV_NEW = LS.getItem('mv.lvv') !== '3.6'; if (LV_NEW) { LS.removeItem('mv.lv'); LS.removeItem('mv.lvN'); LS.setItem('mv.lvv', '3.6'); }   // v3.6 起手機第一次下載完會重開再載入，以前的降級紀錄作廢（舊版當掉也不算）
 // 上次做到一半被關掉（手機記憶體不夠、滑掉）：說清楚停在哪，手機可以接著做
 (async () => {
   let r = null; try { r = JSON.parse(LS.getItem('mv.run') || 'null'); } catch { } if (!r) return;
