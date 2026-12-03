@@ -1,15 +1,15 @@
 // SONOVIA 聲音與視界（音樂影片產生器）：主流程
-import * as AU from './audio.mjs?v=3.7';
-import * as AL from './align.mjs?v=3.7';
-import { autoCover, loadFonts, setFonts } from './draw.mjs?v=3.7';
-import { fillCt, retime } from './ktvtime.mjs?v=3.7';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=3.7';
-import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=3.7';
-import { fontUI } from './fontui.mjs?v=3.7';
-import { startBg } from './bg.mjs?v=3.7';
-import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=3.7';
+import * as AU from './audio.mjs?v=3.8';
+import * as AL from './align.mjs?v=3.8';
+import { autoCover, loadFonts, setFonts } from './draw.mjs?v=3.8';
+import { fillCt, retime } from './ktvtime.mjs?v=3.8';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=3.8';
+import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=3.8';
+import { fontUI } from './fontui.mjs?v=3.8';
+import { startBg } from './bg.mjs?v=3.8';
+import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=3.8';
 
-const VERSION = '3.7';
+const VERSION = '3.8';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, copyEd: {}, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -161,16 +161,12 @@ async function take(list) {
   if (S.busy) return alert('正在做影片，等做完再換檔案');
   $('btnGo').disabled = $('btnSub').disabled = $('btnRender').disabled = true;
   const fs = [...list], a = fs.find(f => isAudio(f) && !/\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name)) || fs.find(isAudio);
-  if (a) {   // 換新歌：上一首的東西全部清掉（LOGO 也是，沒放就沒有）
-    if (S.logo && S.file) setLogo(null); if (LITE) { JOB.song = false; jobSave(); }
-    Object.assign(S, { file: a, audio: null, spec: null, cues: [], lines: [], cover: null, coverBlob: null, resumeId: null, jobFile: null, srt: null, copy: null, clips: null, clipsMine: false, ktv: null, ktvBad: '', autoEn: '', heard: null, usedLy: '', copyEd: {} });
-    $('title').value = a.name.replace(/\.[^.]+$/, ''); $('lyrics').value = $('english').value = ''; $('s3').hidden = $('sClip').hidden = $('sCopy').hidden = true; relistenState(); clipPlace(false); $('log').replaceChildren(); clearOuts(); stopTap(); $('au').pause(); $('au').removeAttribute('src');
-  }
+  if (a) newSong(a);
   for (const f of fs) {
     if (f === a) continue;
     if (isAudio(f)) { log('一次做一首，這個先略過：' + f.name, true); continue; }
     if (/\.srt$/i.test(f.name)) { S.srt = await readText(f); S.srtName = f.name; }
-    else if (/\.txt$/i.test(f.name)) { const t = await readText(f); if (/英文/.test(f.name) || t.split('\n').filter(l => /[|｜]/.test(l)).length > 3) $('english').value = t; else $('lyrics').value = t; }
+    else if (/\.txt$/i.test(f.name)) { const t = await readText(f); if (/英文/.test(f.name) || t.split('\n').filter(l => /[|｜]/.test(l)).length > 3) { $('english').value = t; S.enName = f.name; } else { $('lyrics').value = t; S.lyName = f.name; } }
     else if (f.type.startsWith('image/') && /logo|標誌|商標/i.test(f.name)) { try { await setLogo(f); } catch { log('這張 LOGO 圖讀不到', true); } }
     else if (f.type.startsWith('image/')) { try { await setCover(f); } catch { log('這張圖讀不到：' + f.name, true); } }
     else log('這種檔案用不到：' + f.name, true);
@@ -178,11 +174,18 @@ async function take(list) {
   if (a && !S.cover) await embedded(a);
   showGot(); pvDirty();
 }
-async function setCover(b) { S.cover = await bmp(b); S.coverBlob = b; S.coverN = b.size; S.coverUrl = URL.createObjectURL(b); }
+/** 換新歌（a＝null 就是把歌拿掉）：上一首的東西全部清掉（LOGO 也是，沒放就沒有） */
+function newSong(a) {
+  if (S.logo && S.file) setLogo(null); if (LITE) { JOB.song = false; jobSave(); }
+  if (S.coverUrl) URL.revokeObjectURL(S.coverUrl);
+  Object.assign(S, { file: a, audio: null, spec: null, cues: [], lines: [], cover: null, coverBlob: null, coverUrl: null, resumeId: null, jobFile: null, srt: null, srtName: '', lyName: '', enName: '', copy: null, clips: null, clipsMine: false, ktv: null, ktvBad: '', autoEn: '', heard: null, usedLy: '', copyEd: {} });
+  $('title').value = a ? a.name.replace(/\.[^.]+$/, '') : ''; $('lyrics').value = $('english').value = ''; $('s3').hidden = $('sClip').hidden = $('sCopy').hidden = true; relistenState(); clipPlace(false); $('log').replaceChildren(); clearOuts(); stopTap(); $('au').pause(); $('au').removeAttribute('src');
+}
+async function setCover(b) { const u = URL.createObjectURL(b); try { S.cover = await bmp(b); } catch (e) { URL.revokeObjectURL(u); throw e; } if (S.coverUrl) URL.revokeObjectURL(S.coverUrl); S.coverBlob = b; S.coverN = b.size; S.coverUrl = u; }
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=3.7');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=3.8');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) await setCover(new Blob([im.data], { type: im.mimeType }));
     inp.dispose?.();
@@ -190,12 +193,22 @@ async function embedded(f) {
 }
 function showGot() {
   const g = $('got'); g.replaceChildren();
-  const add = (t, img) => { const s = document.createElement('span'); if (img) { const i = new Image(); i.src = img; s.append(i); } s.append(t); g.append(s); };
-  if (S.file) add('🎵 ' + S.file.name);
-  if (S.cover) add('封面', S.coverUrl); else if (S.file) add('🖼 沒有封面（會自動畫一張底圖）');
-  if (S.srt) add('💬 ' + S.srtName);
+  // 每個丟進來的檔案旁邊都有 ✕，丟錯可以拿掉
+  const add = (t, img, del) => {
+    const s = document.createElement('span'); if (img) { const i = new Image(); i.src = img; s.append(i); } s.append(t);
+    if (del) { const x = document.createElement('button'); x.type = 'button'; x.className = 'gx'; x.textContent = '✕'; x.title = '丟錯了，拿掉這個'; x.onclick = () => { if (S.busy) return alert('正在做影片，等做完再拿掉檔案'); del(); showGot(); pvDirty(); }; s.append(x); }
+    g.append(s);
+  };
+  if (S.file) add('🎵 ' + S.file.name, null, () => { if (!S.cues.length || confirm('拿掉這首歌，聽好的字幕和做好的東西都會清掉，確定嗎？')) newSong(null); });
+  if (S.cover) add('封面', S.coverUrl, () => { URL.revokeObjectURL(S.coverUrl); Object.assign(S, { cover: null, coverBlob: null, coverN: 0, coverUrl: null }); });
+  else if (S.file) add('🖼 沒有封面（會自動畫一張底圖）');
+  if (S.srt) add('💬 ' + S.srtName, null, () => { S.srt = null; S.srtName = ''; });
+  if (S.lyName && $('lyrics').value.trim()) add('📝 ' + S.lyName, null, () => { $('lyrics').value = ''; S.lyName = ''; });
+  if (S.enName && $('english').value.trim()) add('🔤 ' + S.enName, null, () => { $('english').value = ''; S.enName = ''; if (S.cues.length) { S.cues.forEach(c => c.en = ''); showEditor(); edited(); } });
   $('btnGo').disabled = $('btnSub').disabled = $('btnRender').disabled = !S.file;
 }
+$('lyrics').addEventListener('input', () => { if (S.lyName) { S.lyName = ''; showGot(); } });
+$('english').addEventListener('input', () => { if (S.enName) { S.enName = ''; showGot(); } });
 $('files').onchange = e => { const l = [...e.target.files]; e.target.value = ''; take(l); };
 for (const ev of ['dragover', 'drop', 'dragleave']) document.addEventListener(ev, e => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); $('drop').classList.toggle('on', ev === 'dragover'); if (ev === 'drop' && e.dataTransfer.files.length) take(e.dataTransfer.files); });
 
