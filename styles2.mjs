@@ -1,7 +1,7 @@
 // 第二批影片樣式（2026-12-01 看 YouTube 常見的音樂影片樣式做的，圖案全部自己畫）
-import { NB, FPS } from './audio.mjs?v=3.8';
-import { FONT, TFONT, TW, CUSTOM, canvas, blurImg, rgb2hsv, hsv2rgb, darkEdge } from './draw.mjs?v=3.8';
-import { Base, rgba, coverFit, shade, deep, fitText } from './stylebase.mjs?v=3.8';
+import { NB, FPS } from './audio.mjs?v=3.9';
+import { FONT, TFONT, TW, CUSTOM, canvas, blurImg, rgb2hsv, hsv2rgb, darkEdge } from './draw.mjs?v=3.9';
+import { Base, rgba, coverFit, shade, deep, fitText } from './stylebase.mjs?v=3.9';
 
 export const STYLES2 = [
   { id: 'neon', name: '霓虹隧道', on: true },
@@ -16,6 +16,7 @@ export const STYLES2 = [
   { id: 'paint', name: '流動色彩', on: true },
   { id: 'sign', name: '霓虹招牌', on: true },
   { id: 'stage', name: '演唱會舞台', on: true },
+  { id: 'halo', name: '光圈手寫', on: true },
 ];
 const hand = size => CUSTOM ? `${TW} ${size}px ${TFONT}` : `${size}px "MV Jason",${FONT}`;   // 手寫感的樣式：沒選字型就用清松手寫
 const rnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -53,6 +54,7 @@ export function back2(id, x, W, H, o, accent) {
     for (let y = 0, k = 0; y < H; y += bh, k++) for (let X = k % 2 ? -bw / 2 : 0; X < W; X += bw) { const v = 34 + r() * 18; x.fillStyle = `rgb(${v + 10},${v * 0.75},${v * 0.72})`; x.beginPath(); x.roundRect(X + 2, y + 2, bw - 5, bh - 5, 4); x.fill(); x.fillStyle = 'rgba(255,255,255,.03)'; x.fillRect(X + 4, y + 3, bw - 9, 3); }
     vignette(x, W, H, 0.85);
   }
+  else if (id === 'halo') { coverFit(x, o.cover, 0, 0, W, H); }   // 照片滿版（會慢慢推近，scene 會再畫一次）
   else if (id === 'stage') fill(lin(x, 0, 0, 0, H, [[0, rgba(hsv(h + 0.55, 0.8, 0.1), 1)], [0.7, rgba(hsv(h + 0.6, 0.7, 0.2), 1)], [1, '#000']]));
   else fill('#000');   // 萬花筒整張都會動
 }
@@ -288,4 +290,42 @@ class Stage extends Base {
     shade(x, W, H, 0.2, 0.2);
   }
 }
-export const CLS2 = { neon: Neon, kalei: Kalei, led: Led, tape: Tape, rain: Rain, ink: Ink, pola: Pola, white: White, city: City, paint: Paint, sign: Sign, stage: Stage };
+// 光圈手寫：照片滿版慢慢推近、中間一圈隨音樂抖動的細光圈、圈裡手寫歌名、旁邊漂著幾何光線
+class Halo extends Base {
+  setup() {
+    const { W, H, p } = this; this.cx = W / 2; this.cy = p ? H * 0.4 : H * 0.42; this.R = p ? W * 0.36 : H * 0.3; this.lyY = p ? H * 0.78 : H * 0.85;
+    const o = this.ov = this.mk(W, H), x = o.getContext('2d'); x.fillStyle = 'rgba(255,255,255,.05)'; x.fillRect(0, 0, W, H); vignette(x, W, H, 0.42);
+    x.fillStyle = lin(x, 0, H * 0.55, 0, H, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.42)']]); x.fillRect(0, H * 0.55, W, H * 0.45);
+    const r = rnd(17); this.pts = Array.from({ length: 16 }, () => [r() * Math.PI * 2, 0.75 + r() * 0.75, r() * 6, 0.05 + r() * 0.08]);
+    let ls = this.title.replace(/[，,、]/g, ' ').split(/\s+/).filter(Boolean); if (ls.length > 3 || !ls.length) ls = [this.title];
+    if (ls.length === 1 && [...ls[0]].length > 4 && /[㐀-鿿]/.test(ls[0])) { const c = [...ls[0]], m = Math.ceil(c.length / 2); ls = [c.slice(0, m).join(''), c.slice(m).join('')]; }
+    this.tl = ls;
+  }
+  scene(x, t) {
+    const { W, H, cx, cy, R } = this, v = this.bands(t), b = this.bass(t), c = rgba(this.tint, 1), k = 1.04 + 0.04 * Math.sin(t / 18);
+    coverFit(x, this.art, W * (1 - k) / 2, H * (1 - k) / 2, W * k, H * k); x.drawImage(this.ov, 0, 0);
+    // 幾何光線：繞著光圈慢慢飄，近的點連線
+    const P = this.pts.map(([a, d, ph, s]) => { const g = a + t * s * 0.3; return [cx + Math.cos(g) * R * d * 1.25 + Math.sin(t * 0.4 + ph) * 18, cy + Math.sin(g) * R * d * 0.95 + Math.cos(t * 0.33 + ph) * 18]; });
+    x.lineWidth = 1.4; for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const d = Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]), m = R * 0.8; if (d < m) { x.strokeStyle = rgba(this.tint, (1 - d / m) * (0.3 + b * 0.3)); x.beginPath(); x.moveTo(...P[i]); x.lineTo(...P[j]); x.stroke(); } }
+    x.fillStyle = rgba(this.tint, 0.55); for (const [X, Y] of P) { x.beginPath(); x.arc(X, Y, 2.5, 0, 7); x.fill(); }
+    // 細光圈：跟著頻譜抖，兩條線疊出光暈
+    const N = 200, amp = R * 0.08;   // 抖動幅度小一點，像細細的光圈在呼吸
+    for (const [lw, al, ph, sc] of [[3.2, 0.95, 0, 1], [1.6, 0.5, 1.7, 0.7]]) {
+      x.save(); x.shadowColor = c; x.shadowBlur = 16 + b * 20; x.strokeStyle = rgba(this.tint, al); x.lineWidth = lw * (R / 300 + 0.4); x.lineJoin = 'round'; x.beginPath();
+      for (let i = 0; i <= N; i++) { const a = -Math.PI / 2 + i / N * Math.PI * 2, f = i <= N / 2 ? i / (N / 2) : (N - i) / (N / 2), j = Math.floor(f * NB * 0.7), q = (v[Math.max(0, j - 2)] + v[Math.max(0, j - 1)] * 2 + v[Math.min(NB - 1, j)] * 3 + v[Math.min(NB - 1, j + 1)] * 2 + v[Math.min(NB - 1, j + 2)]) / 9, rr = R + 4 + b * 8 + q * amp * sc + Math.sin(a * 7 + t * 2 + ph) * 3; i ? x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr) : x.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+      x.stroke(); x.restore();
+    }
+    // 歌名（手寫、一行一行往下，歌手小字在左上）
+    if (!this.tc) { this.tc = this.mk(W, H); this.titleLayer(this.tc.getContext('2d')); }   // 歌名不會動，畫一次就好
+    x.drawImage(this.tc, 0, 0);
+  }
+  titleLayer(x) {
+    const { cx, cy, R } = this, n = this.tl.length; x.textBaseline = 'middle'; x.fillStyle = this.cT; let fs = R * (n > 2 ? 0.38 : 0.48); x.font = hand(fs); const mw = Math.max(...this.tl.map(l => x.measureText(l).width)); if (mw > R * 1.45) { fs *= R * 1.45 / mw; x.font = hand(fs); }
+    const lh = fs * 1.18, y0 = cy - (n - 1) * lh / 2 + (this.artist ? fs * 0.22 : 0);
+    x.save(); x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 10; x.shadowOffsetY = 3; x.textAlign = 'center';
+    this.tl.forEach((l, i) => { darkEdge(x, l, cx, y0 + i * lh, fs); this.fatText(x, l, cx, y0 + i * lh, fs); });
+    if (this.artist) { const f2 = Math.max(24, fs * 0.42); x.font = hand(f2); x.textAlign = 'left'; const lx = cx - Math.min(R * 0.72, mw / 2 + fs * 0.1), ly = y0 - lh * 0.62; darkEdge(x, this.artist, lx, ly, f2); x.fillText(this.artist, lx, ly); }
+    x.restore();
+  }
+}
+export const CLS2 = { halo: Halo, neon: Neon, kalei: Kalei, led: Led, tape: Tape, rain: Rain, ink: Ink, pola: Pola, white: White, city: City, paint: Paint, sign: Sign, stage: Stage };

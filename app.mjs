@@ -1,15 +1,15 @@
 // SONOVIA 聲音與視界（音樂影片產生器）：主流程
-import * as AU from './audio.mjs?v=3.8';
-import * as AL from './align.mjs?v=3.8';
-import { autoCover, loadFonts, setFonts } from './draw.mjs?v=3.8';
-import { fillCt, retime } from './ktvtime.mjs?v=3.8';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=3.8';
-import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=3.8';
-import { fontUI } from './fontui.mjs?v=3.8';
-import { startBg } from './bg.mjs?v=3.8';
-import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=3.8';
+import * as AU from './audio.mjs?v=3.9';
+import * as AL from './align.mjs?v=3.9';
+import { autoCover, loadFonts, setFonts } from './draw.mjs?v=3.9';
+import { fillCt, retime } from './ktvtime.mjs?v=3.9';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=3.9';
+import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=3.9';
+import { fontUI } from './fontui.mjs?v=3.9';
+import { startBg } from './bg.mjs?v=3.9';
+import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=3.9';
 
-const VERSION = '3.8';
+const VERSION = '3.9';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, copyEd: {}, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -129,13 +129,13 @@ try { COL = { ...COL, ...JSON.parse(LS.getItem('mv.colors') || '{}') }; } catch 
 { const o = LS.getItem('mv.ktvColor'); if (o && !LS.getItem('mv.colors')) { if (o === 'pink') COL.ks = '#e6148c'; if (o === 'cover') COL.kAuto = true; } }   // 舊版的設定
 const colorsNow = () => ({ ...COL, ls: COL.lAuto ? null : COL.ls });
 function colorUI() {
-  for (const k of ['kt', 'kc', 'ku', 'ks', 'lt', 'lu', 'ls']) $('c_' + k).value = COL[k];
-  for (const k of ['kAuto', 'lAuto']) $('c_' + k).checked = COL[k];
-  $('c_ks').disabled = COL.kAuto; $('c_ls').disabled = COL.lAuto;
+  for (const k of ['kt', 'kc', 'ku', 'ks', 'lt', 'lu', 'ls', 'lr']) $('c_' + k).value = COL[k];
+  for (const k of ['kAuto', 'lAuto', 'lrAuto']) $('c_' + k).checked = COL[k];
+  $('c_ks').disabled = COL.kAuto; $('c_ls').disabled = COL.lAuto; $('c_lr').disabled = COL.lrAuto;
 }
 const colorSave = () => { LS.setItem('mv.colors', JSON.stringify(COL)); colorUI(); pvDirty(); };
-for (const k of ['kt', 'kc', 'ku', 'ks', 'lt', 'lu', 'ls']) $('c_' + k).addEventListener('input', () => { COL[k] = $('c_' + k).value; colorSave(); });
-for (const k of ['kAuto', 'lAuto']) $('c_' + k).addEventListener('change', () => { COL[k] = $('c_' + k).checked; colorSave(); });
+for (const k of ['kt', 'kc', 'ku', 'ks', 'lt', 'lu', 'ls', 'lr']) $('c_' + k).addEventListener('input', () => { COL[k] = $('c_' + k).value; colorSave(); });
+for (const k of ['kAuto', 'lAuto', 'lrAuto']) $('c_' + k).addEventListener('change', () => { COL[k] = $('c_' + k).checked; colorSave(); });
 for (const b of document.querySelectorAll('[data-ktvset]')) b.onclick = () => { const [kt, kc, ku, ks] = b.dataset.ktvset.split(','); Object.assign(COL, { kt, kc, ku, ks, kAuto: false }); colorSave(); };
 $('btnColReset').onclick = () => { COL = { ...DEF_COLORS }; colorSave(); };
 colorUI();
@@ -185,7 +185,7 @@ async function setCover(b) { const u = URL.createObjectURL(b); try { S.cover = a
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=3.8');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=3.9');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) await setCover(new Blob([im.data], { type: im.mimeType }));
     inp.dispose?.();

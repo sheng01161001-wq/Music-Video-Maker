@@ -1,7 +1,7 @@
 // 畫面：背景、標題、LOGO、頻譜圈、歌詞（預覽和出片共用，主程式與背景工作都能跑）
-import { NB, FPS } from './audio.mjs?v=3.8';
-import { units, unitAt } from './ktvtime.mjs?v=3.8';
-import { BASE, fontOf, family } from './fonts.mjs?v=3.8';
+import { NB, FPS } from './audio.mjs?v=3.9';
+import { units, unitAt } from './ktvtime.mjs?v=3.9';
+import { BASE, fontOf, family } from './fonts.mjs?v=3.9';
 const EM = 0.69, F = BASE;   // EM：換算成跟原本影片一樣的字級
 // 歌詞影片的字型：TFONT 歌名、FONT 歌詞（含字重的完整寫法用 tf()／lf()）
 export let FONT = BASE, TFONT = BASE, LW = 400, TW = 400, LFAT = 0, TFAT = 0, CUSTOM = false;
@@ -188,7 +188,8 @@ export class Scene {
   constructor(o) {
     Object.assign(this, o); this.L = layout(o.W, o.H); this.setCues(o.cues);
     this.cU = o.colors?.lu || '#ffffff'; this.cS = o.colors?.ls || `rgb(${o.accent})`; this.cT = o.colors?.lt || '#ffffff';
-    this.tint = o.accent.map(c => Math.round(255 * 0.7 + c * 0.3));
+    const m = o.colors && o.colors.lrAuto === false && /^#([0-9a-f]{6})$/i.exec(o.colors.lr || ''), n = m && parseInt(m[1], 16);
+    this.tint = m ? [n >> 16, (n >> 8) & 255, n & 255] : o.accent.map(c => Math.round(255 * 0.7 + c * 0.3));   // 光圈／裝飾顏色：自己選的，或跟封面配
     this.box = (this.L.R + this.L.bar + 30) * 2; this.ring = canvas(this.box, this.box); this.rx = this.ring.getContext('2d');
   }
   setCues(cues) { this.cues = cues.filter(c => c.text).sort((a, b) => a.s - b.s); this.cache = new Map(); this.hasEn = this.cues.some(c => c.en); }
