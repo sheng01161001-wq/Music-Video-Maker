@@ -1,9 +1,9 @@
 // KTV 伴奏（背景工作）：去主唱、留和聲 → MP3。模型同 karaoke 資料夾的「和聲多」（Mel-Band RoFormer Karaoke，aufr33/viperx）
 import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.bundle.min.mjs';
-import { mp3 } from './mp3.mjs?v=4.1';
-import { getFile, download } from './models.mjs?v=4.1';
-import { MDX, SHAPE, splitLite } from './mdx.mjs?v=4.1';
-import { lufs, limit, toI16 } from './audio.mjs?v=4.1';
+import { mp3 } from './mp3.mjs?v=4.2';
+import { getFile, download } from './models.mjs?v=4.2';
+import { MDX, SHAPE, splitLite } from './mdx.mjs?v=4.2';
+import { lufs, limit, toI16 } from './audio.mjs?v=4.2';
 
 const REPOS = ['Acapellas', 'Project42'], SIZE = 460432035;
 const urlOf = r => `https://huggingface.co/${r}/mel-band-roformer-karaoke-webgpu/resolve/main/model_fp16.onnx`;

@@ -109,7 +109,9 @@ function build(info, m, cues, lines) {
   const ytTheme = uniq([...mt.slice(0, 3), ...th.yt]).slice(0, 4);
   const hash = hashLine([a, info.title, ...ytTheme, ...(ai ? ['AI音樂', 'SunoAI'] : ['原創音樂']), ...(inst ? [] : ['動態歌詞', 'lyricvideo', ...lang.h])], 12);
   const tags = tagField([a, info.title, a ? a + info.title : '', a ? `${a} ${info.title}` : '', m.en, inst ? '' : info.title + ' 歌詞', ...mt, ...th.yt, ...(inst ? ['純音樂', '輕音樂', 'instrumental', 'bgm'] : ['動態歌詞', '歌詞', 'lyrics', 'lyric video', ...lang.t]), '原創音樂', '原創歌曲', '新歌推薦', ...(ai ? ['AI音樂', 'AI歌曲', 'AI music', 'Suno AI'] : [])]);
-  const cr = [a && !inst && `• 故事 Story：${a}`, (info.lyricist || a) && !inst && `• 詞 Lyricist：${info.lyricist || a}`, (info.composer || ai) && `• 曲 Composer：${info.composer || 'SUNO AI'}`, ai && '• 編曲 Music Arranger：SUNO AI'].filter(Boolean);
+  // 製作團隊：2026-12-08 使用者指定的寫法（詞、曲有自己填就用填的）
+  const own = '頻道主故事撰寫';
+  const cr = [!inst && `• 故事 Story：${own}`, !inst && `• 詞 Lyricist：${info.lyricist || own}`, (info.composer || ai) && `• 曲 Composer：${info.composer || 'SUNO AI'}`, ai && '• 編曲 Music Arranger：SUNO AI', '• 視覺/影片製作 Video Production：SONOVIA(聲音與視界) 自動化編成(自寫的影音程式)'].filter(Boolean);
   const desc = noAngle([
     [a, t, m.en, `【${kind}】`].filter(Boolean).join(' ') + (hook ? '\n' + hook : ''),
     `📝 歌曲介紹 / Song Description\n${m.zh || `${th.h.join('')}\n${th.z}\n${th.d}`}`,
