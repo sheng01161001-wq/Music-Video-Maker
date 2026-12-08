@@ -1,8 +1,9 @@
 // 影片樣式。on：有沒有放進選單（先給使用者看預覽，挑了才打開）
-import { NB } from './audio.mjs?v=3.9';
-import { Scene, FONT, LFAT, lf, tf, canvas, makeBg, drawLogo, accentOf, blurImg, edgeOf, darkEdge } from './draw.mjs?v=3.9';
-import { Base, rgba, coverFit, shade, deep, fitText } from './stylebase.mjs?v=3.9';
-import { STYLES2, CLS2, back2 } from './styles2.mjs?v=3.9';
+import { NB } from './audio.mjs?v=4.0';
+import { Scene, FONT, LFAT, lf, tf, canvas, makeBg, drawLogo, accentOf, blurImg, edgeOf, darkEdge } from './draw.mjs?v=4.0';
+import { Base, rgba, coverFit, shade, deep, fitText } from './stylebase.mjs?v=4.0';
+import { STYLES2, CLS2, back2 } from './styles2.mjs?v=4.0';
+import { STYLES3, CLS3, back3 } from './styles3.mjs?v=4.0';
 
 export const STYLES = [
   { id: 'ring', name: '頻譜圈（原本的）', on: true },
@@ -15,6 +16,7 @@ export const STYLES = [
   { id: 'film', name: '電影感', on: true },
   { id: 'vhs', name: '復古錄影帶', on: true },
   ...STYLES2,
+  ...STYLES3,
 ];
 
 /** 主程式先畫好固定的底圖，背景工作只畫會動的 */
@@ -28,6 +30,7 @@ export function makeStyle(id, W, H, o) {
   else if (id === 'stars') { const a = deep(accent, 0.26, 0.75), b = deep(accent, 0.04, 0.8), g = x.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, Math.max(W, H) * 0.75); g.addColorStop(0, rgba(a, 1)); g.addColorStop(1, rgba(b, 1)); x.fillStyle = g; x.fillRect(0, 0, W, H); }
   else if (id === 'type') { x.fillStyle = rgba(deep(accent, 0.12, 0.5), 1); x.fillRect(0, 0, W, H); }
   else if (CLS2[id]) back2(id, x, W, H, o, accent);
+  else if (CLS3[id]) back3(id, x, W, H, o, accent);
   else { x.fillStyle = '#000'; x.fillRect(0, 0, W, H); }
   // 上層固定的東西（LOGO）另外放一張，會動的底圖才不會蓋掉
   const top = canvas(W, H), tx = top.getContext('2d'); if (o.logo) drawLogo(tx, W, H, o.logo, o.suffix, accent);
@@ -157,5 +160,5 @@ class Vhs extends Base {
   }
   over(x) { x.drawImage(this.lines2, 0, 0); }
 }
-const CLS = { vinyl: Vinyl, player: Player, scroll: Scroll, bars: Bars, stars: Stars, type: Type, film: Film, vhs: Vhs, ...CLS2 };
+const CLS = { vinyl: Vinyl, player: Player, scroll: Scroll, bars: Bars, stars: Stars, type: Type, film: Film, vhs: Vhs, ...CLS2, ...CLS3 };
 export const makeScene = o => new (CLS[o.style] || Scene)(o);

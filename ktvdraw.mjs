@@ -1,8 +1,8 @@
 // KTV 畫面（標準台灣 KTV 樣式）：滿版背景、最下面兩行圓體大字（上行靠左、下行靠右）、
 // 白字粗黑邊 → 唱過變深藍字白邊、開口前三個藍點倒數、片頭紅色歌名＋演唱／作詞／作曲
-import { canvas, drawLogo, accentOf, edgeOf } from './draw.mjs?v=3.9';
-import { units, unitAt } from './ktvtime.mjs?v=3.9';
-import { fontOf, css, loadKtvFonts } from './fonts.mjs?v=3.9';
+import { canvas, drawLogo, accentOf, edgeOf } from './draw.mjs?v=4.0';
+import { units, unitAt } from './ktvtime.mjs?v=4.0';
+import { fontOf, css, loadKtvFonts } from './fonts.mjs?v=4.0';
 
 /** 文字顏色預設：kt 歌名、kc 演唱作詞作曲、ku 還沒唱、ks 唱過；lt lu ls 是歌詞影片的 */
 export const DEF_COLORS = { kt: '#e3241b', kc: '#f7f7f2', ku: '#f7f7f2', ks: '#1b22e6', kAuto: false, lt: '#ffffff', lu: '#ffffff', ls: '#ffe080', lAuto: true, lr: '#ffffff', lrAuto: true };
