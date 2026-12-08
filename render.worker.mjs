@@ -1,9 +1,9 @@
 // 出片（背景工作）：一格一格畫 → 壓成 MP4
-import { loadFonts, setFonts } from './draw.mjs?v=4.0';
-import { makeScene } from './styles.mjs?v=4.0';
-import { KtvScene, loadKtvFonts } from './ktvdraw.mjs?v=4.0';
-import { SR, FPS } from './audio.mjs?v=4.0';
-import { Output, Mp4OutputFormat, BufferTarget, StreamTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=4.0';
+import { loadFonts, setFonts } from './draw.mjs?v=4.1';
+import { makeScene } from './styles.mjs?v=4.1';
+import { KtvScene, loadKtvFonts } from './ktvdraw.mjs?v=4.1';
+import { SR, FPS } from './audio.mjs?v=4.1';
+import { Output, Mp4OutputFormat, BufferTarget, StreamTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=4.1';
 
 self.onmessage = async ({ data: o }) => {
   try {
@@ -37,9 +37,8 @@ self.onmessage = async ({ data: o }) => {
       sc.draw(x, start + t, vfade(t)); await vs.add(t, 1 / FPS);
     }
     await pushAudio(sn); vs.close(); as.close(); await out.finalize();
-    // 封面：第 2 秒
-    sc.draw(x, start + Math.min(2, dur / 2)); const cover = await cv.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
-    if (acc) { acc.flush(); acc.close(); self.postMessage({ file: o.disk, cover, acodec }); return; }
-    const buf = out.target.buffer; self.postMessage({ done: buf, cover, acodec }, [buf]);
+    // 不另外出封面圖：影片第一格就是封面（2026-12-08 使用者說不用）
+    if (acc) { acc.flush(); acc.close(); self.postMessage({ file: o.disk, acodec }); return; }
+    const buf = out.target.buffer; self.postMessage({ done: buf, acodec }, [buf]);
   } catch (e) { self.postMessage({ error: e.message || String(e) }); }
 };

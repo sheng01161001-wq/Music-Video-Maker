@@ -1,15 +1,15 @@
 // SONOVIA 聲音與視界（音樂影片產生器）：主流程
-import * as AU from './audio.mjs?v=4.0';
-import * as AL from './align.mjs?v=4.0';
-import { autoCover, loadFonts, setFonts } from './draw.mjs?v=4.0';
-import { fillCt, retime } from './ktvtime.mjs?v=4.0';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=4.0';
-import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=4.0';
-import { fontUI } from './fontui.mjs?v=4.0';
-import { startBg } from './bg.mjs?v=4.0';
-import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=4.0';
+import * as AU from './audio.mjs?v=4.1';
+import * as AL from './align.mjs?v=4.1';
+import { autoCover, loadFonts, setFonts } from './draw.mjs?v=4.1';
+import { fillCt, retime } from './ktvtime.mjs?v=4.1';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=4.1';
+import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=4.1';
+import { fontUI } from './fontui.mjs?v=4.1';
+import { startBg } from './bg.mjs?v=4.1';
+import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=4.1';
 
-const VERSION = '4.0';
+const VERSION = '4.1';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, copyEd: {}, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -185,7 +185,7 @@ async function setCover(b) { const u = URL.createObjectURL(b); try { S.cover = a
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=4.0');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=4.1');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) await setCover(new Blob([im.data], { type: im.mimeType }));
     inp.dispose?.();
@@ -459,7 +459,7 @@ function clipJobs(list, keep) {
   for (const c of list) {
     const s = Math.max(0, Math.min(T - 1, c.s)), d = Math.min(T, c.e) - s; if (!(d >= 1)) { log(`剪輯「${c.name}」的時間不對，先略過`, true); S.partial = true; continue; }
     const nm = safe(c.name || '片段'), sig = `${s.toFixed(1)}-${d.toFixed(1)}`, uniq = k => { let z = k, i = 2; while (jobs.some(j => j.name === z + '.mp4') || (keep && S.outs.some(o => o.name === z + '.mp4' && o.sig !== sig))) z = k + '_' + i++; return z; };
-    if (c.fmt !== 'yt') { const f = uniq(`${n}_抖音_${nm}`); jobs.push({ label: `抖音「${c.name}」`, W: 1080, H: 1920, start: s, dur: d, fade: true, name: f + '.mp4', cover: f + '_封面.jpg', sig }); }
+    if (c.fmt !== 'yt') { const f = uniq(`${n}_抖音_${nm}`); jobs.push({ label: `抖音「${c.name}」`, W: 1080, H: 1920, start: s, dur: d, fade: true, name: f + '.mp4', sig }); }
     if (c.fmt !== 'dy') { const f = uniq(`${n}_YT_${nm}`); jobs.push({ label: `橫式「${c.name}」`, W: 1920, H: 1080, start: s, dur: d, fade: true, name: f + '.mp4', sig }); }
   }
   return jobs;
@@ -481,11 +481,11 @@ async function renderJobs(jobs) {
   }
   for (const j of jobs) {
     check(); const t0 = performance.now(), key = LITE ? jobSig(j) : '', old = key && JOB.done?.find(d => d.name === j.name && d.key === key);
-    if (old) { try { addOut(j.name, await outFile(old.file)); S.outs[S.outs.length - 1].sig = j.sig; if (j.cover) { const c = await kv('readonly', s => s.get('job.c.' + old.file)); if (c) addOut(j.cover, c); } log(`${j.label}上次已經做好，直接拿來用`); continue; } catch { } }
+    if (old) { try { addOut(j.name, await outFile(old.file)); S.outs[S.outs.length - 1].sig = j.sig; log(`${j.label}上次已經做好，直接拿來用`); continue; } catch { } }
     if (LITE) j.disk = `${Date.now()}_${Math.floor(Math.random() * 1e6)}.mp4`;
     const r = await renderOne(j), blob = r.file ? await outFile(r.file) : new Blob([r.done], { type: 'video/mp4' });
-    addOut(j.name, blob); S.outs[S.outs.length - 1].sig = j.sig; if (j.cover) addOut(j.cover, r.cover);
-    if (r.file) { const was = JOB.done.filter(d => d.name === j.name); JOB.done = [...JOB.done.filter(d => d.name !== j.name), { name: j.name, key, file: r.file }]; jobSave(); if (j.cover) await kv('readwrite', s => s.put(r.cover, 'job.c.' + r.file)).catch(() => { }); for (const d of was) await outDel(d.file); }
+    addOut(j.name, blob); S.outs[S.outs.length - 1].sig = j.sig;
+    if (r.file) { const was = JOB.done.filter(d => d.name === j.name); JOB.done = [...JOB.done.filter(d => d.name !== j.name), { name: j.name, key, file: r.file }]; jobSave(); for (const d of was) await outDel(d.file); }
     log(`${j.label}完成（${mmss(j.dur)}，花 ${mmss((performance.now() - t0) / 1000)}）`);
     if (r.acodec !== 'aac') log('這個瀏覽器沒有 AAC 音訊，影片用 Opus；若上傳平台不收，請改用 Chrome 或 Edge', true);
   }
