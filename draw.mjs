@@ -1,7 +1,7 @@
 // 畫面：背景、標題、LOGO、頻譜圈、歌詞（預覽和出片共用，主程式與背景工作都能跑）
-import { NB, FPS } from './audio.mjs?v=4.3';
-import { units, unitAt } from './ktvtime.mjs?v=4.3';
-import { BASE, fontOf, family } from './fonts.mjs?v=4.3';
+import { NB, FPS } from './audio.mjs?v=4.4';
+import { units, unitAt } from './ktvtime.mjs?v=4.4';
+import { BASE, fontOf, family } from './fonts.mjs?v=4.4';
 const EM = 0.69, F = BASE;   // EM：換算成跟原本影片一樣的字級
 // 歌詞影片的字型：TFONT 歌名、FONT 歌詞（含字重的完整寫法用 tf()／lf()）
 export let FONT = BASE, TFONT = BASE, LW = 400, TW = 400, LFAT = 0, TFAT = 0, CUSTOM = false;

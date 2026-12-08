@@ -1,8 +1,8 @@
 // 第三批影片樣式（2026-12-08 參考 YouTube 常見的音樂影片／歌詞影片風格，圖案全部自己畫）
 // 會動的東西都只看時間 t 算位置（不記上一格），預覽跳著看、出片從中間開始都一樣
-import { NB } from './audio.mjs?v=4.3';
-import { lf, tf, canvas, blurImg, rgb2hsv, hsv2rgb, darkEdge, edgeOf, LFAT } from './draw.mjs?v=4.3';
-import { Base, rgba, coverFit, shade, deep, fitText } from './stylebase.mjs?v=4.3';
+import { NB } from './audio.mjs?v=4.4';
+import { lf, tf, canvas, blurImg, rgb2hsv, hsv2rgb, darkEdge, edgeOf, LFAT } from './draw.mjs?v=4.4';
+import { Base, rgba, coverFit, shade, deep, fitText } from './stylebase.mjs?v=4.4';
 
 export const STYLES3 = [
   { id: 'synth', name: '夕陽合成波', on: true },

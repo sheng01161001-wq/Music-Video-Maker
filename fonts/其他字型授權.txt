@@ -18,3 +18,7 @@ Chalk JP https://font.cutegirl.jp/chalk-font-free.html
 Chalk-S JP https://font.cutegirl.jp/chalk-s.html
 
 851 手書き雑フォント、851 マカポップ：作者 8:51:22 pm，允許改造與再配布 https://pm85122.onamae.jp/851fontTerm.html
+
+2026-12-08 新增（SIL Open Font License 1.1，網頁用檔案是刪減字數後的版本，內部名稱已改）：
+Cactus Classical Serif、Chocolate Classical Sans、Chiron Sung HK、Chiron Hei HK、Kiwi Maru、Klee One、Hachi Maru Pop、Mochiy Pop One、RocknRoll One、Potta One、Yuji Mai、Yuji Boku、Yuji Syuku、DotGothic16、Rampart One、Dela Gothic One、Reggae One、Stick、Kaisei Decol、Zen Antique https://github.com/google/fonts/tree/main/ofl
+俐方體11號 Cubic 11 https://github.com/ACh-K/Cubic-11
