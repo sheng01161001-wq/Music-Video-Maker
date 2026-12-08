@@ -1,15 +1,15 @@
 // SONOVIA 聲音與視界（音樂影片產生器）：主流程
-import * as AU from './audio.mjs?v=4.2';
-import * as AL from './align.mjs?v=4.2';
-import { autoCover, loadFonts, setFonts } from './draw.mjs?v=4.2';
-import { fillCt, retime } from './ktvtime.mjs?v=4.2';
-import { STYLES, makeStyle, makeScene } from './styles.mjs?v=4.2';
-import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=4.2';
-import { fontUI } from './fontui.mjs?v=4.2';
-import { startBg } from './bg.mjs?v=4.2';
-import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=4.2';
+import * as AU from './audio.mjs?v=4.3';
+import * as AL from './align.mjs?v=4.3';
+import { autoCover, loadFonts, setFonts } from './draw.mjs?v=4.3';
+import { fillCt, retime } from './ktvtime.mjs?v=4.3';
+import { STYLES, makeStyle, makeScene } from './styles.mjs?v=4.3';
+import { KtvScene, makeKtvBg, loadKtvFonts, DEF_COLORS } from './ktvdraw.mjs?v=4.3';
+import { fontUI } from './fontui.mjs?v=4.3';
+import { startBg } from './bg.mjs?v=4.3';
+import { writeCopy, translate, basicCopy, ytText, dyText, splitTags, hashLine, YT_HOT, DY_HOT } from './copy.mjs?v=4.3';
 
-const VERSION = '4.2';
+const VERSION = '4.3';
 const $ = id => document.getElementById(id), LS = localStorage;
 $('ver').textContent = 'v' + VERSION;
 const S = { file: null, cover: null, logo: null, srt: null, audio: null, spec: null, cues: [], lines: [], chorus: [0, 0], busy: false, outs: [], copy: null, copyEd: {}, clips: null, pvTall: false, tap: -1, autoEn: '' };
@@ -185,7 +185,7 @@ async function setCover(b) { const u = URL.createObjectURL(b); try { S.cover = a
 // mp3 裡面如果本來就有封面圖，直接拿來用
 async function embedded(f) {
   try {
-    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=4.2');
+    const { Input, ALL_FORMATS, BlobSource } = await import('./lib/mediabunny.min.mjs?v=4.3');
     const inp = new Input({ formats: ALL_FORMATS, source: new BlobSource(f) }), t = await inp.getMetadataTags(), im = t.images?.[0];
     if (im && S.file === f && !S.cover) await setCover(new Blob([im.data], { type: im.mimeType }));
     inp.dispose?.();

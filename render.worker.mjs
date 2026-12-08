@@ -1,9 +1,9 @@
 // 出片（背景工作）：一格一格畫 → 壓成 MP4
-import { loadFonts, setFonts } from './draw.mjs?v=4.2';
-import { makeScene } from './styles.mjs?v=4.2';
-import { KtvScene, loadKtvFonts } from './ktvdraw.mjs?v=4.2';
-import { SR, FPS } from './audio.mjs?v=4.2';
-import { Output, Mp4OutputFormat, BufferTarget, StreamTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=4.2';
+import { loadFonts, setFonts } from './draw.mjs?v=4.3';
+import { makeScene } from './styles.mjs?v=4.3';
+import { KtvScene, loadKtvFonts } from './ktvdraw.mjs?v=4.3';
+import { SR, FPS } from './audio.mjs?v=4.3';
+import { Output, Mp4OutputFormat, BufferTarget, StreamTarget, CanvasSource, AudioSampleSource, AudioSample, canEncodeAudio, canEncodeVideo } from './lib/mediabunny.min.mjs?v=4.3';
 
 self.onmessage = async ({ data: o }) => {
   try {
