@@ -1,9 +1,9 @@
 // 影片樣式。on：有沒有放進選單（先給使用者看預覽，挑了才打開）
-import { NB } from './audio.mjs?v=4.4';
-import { Scene, FONT, LFAT, lf, tf, canvas, makeBg, drawLogo, accentOf, blurImg, edgeOf, darkEdge } from './draw.mjs?v=4.4';
-import { Base, rgba, coverFit, shade, deep, fitText } from './stylebase.mjs?v=4.4';
-import { STYLES2, CLS2, back2 } from './styles2.mjs?v=4.4';
-import { STYLES3, CLS3, back3 } from './styles3.mjs?v=4.4';
+import { NB } from './audio.mjs?v=4.5';
+import { Scene, FONT, LFAT, lf, tf, canvas, makeBg, drawLogo, accentOf, blurImg, edgeOf, darkEdge } from './draw.mjs?v=4.5';
+import { Base, rgba, coverFit, shade, deep, fitText } from './stylebase.mjs?v=4.5';
+import { STYLES2, CLS2, back2 } from './styles2.mjs?v=4.5';
+import { STYLES3, CLS3, back3 } from './styles3.mjs?v=4.5';
 
 export const STYLES = [
   { id: 'ring', name: '頻譜圈（原本的）', on: true },

@@ -1,8 +1,8 @@
 // 第三批影片樣式（2026-12-08 參考 YouTube 常見的音樂影片／歌詞影片風格，圖案全部自己畫）
 // 會動的東西都只看時間 t 算位置（不記上一格），預覽跳著看、出片從中間開始都一樣
-import { NB } from './audio.mjs?v=4.4';
-import { lf, tf, canvas, blurImg, rgb2hsv, hsv2rgb, darkEdge, edgeOf, LFAT } from './draw.mjs?v=4.4';
-import { Base, rgba, coverFit, shade, deep, fitText } from './stylebase.mjs?v=4.4';
+import { NB } from './audio.mjs?v=4.5';
+import { lf, tf, canvas, blurImg, rgb2hsv, hsv2rgb, darkEdge, edgeOf, LFAT } from './draw.mjs?v=4.5';
+import { Base, rgba, coverFit, shade, deep, fitText } from './stylebase.mjs?v=4.5';
 
 export const STYLES3 = [
   { id: 'synth', name: '夕陽合成波', on: true },
@@ -54,7 +54,7 @@ export function back3(id, x, W, H, o, accent) {
   }
   else if (id === 'pixel') {
     const k = 8, w = Math.ceil(W / k), hh = Math.ceil(H / k), c = canvas(w, hh), q = c.getContext('2d'), r = rnd(3);
-    for (let i = 0; i < 7; i++) { q.fillStyle = rgba(hsv(h + 0.55 - i * 0.015, 0.55, 0.22 + i * 0.09), 1); q.fillRect(0, Math.floor(hh * 0.8 * i / 7), w, Math.ceil(hh * 0.8 / 7) + 1); }
+    for (let i = 0; i < 7; i++) { q.fillStyle = rgba(hsv(h + 0.55 - i * 0.015, 0.55, 0.22 + i * 0.09), 1); q.fillRect(0, Math.floor(hh * 0.92 * i / 7), w, Math.ceil(hh * 0.92 / 7) + 1); }
     for (let i = 0; i < 6; i++) { const cx = Math.floor(r() * w), cy = Math.floor(r() * hh * 0.5), n = 3 + Math.floor(r() * 3); q.fillStyle = 'rgba(255,255,255,.75)'; for (let j = 0; j < n; j++) q.fillRect(cx + j * 3, cy - (j % 2 ? 2 : 0), 5, 3); q.fillRect(cx - 1, cy + 2, n * 3 + 6, 2); }
     const gy = Math.floor(hh * 0.92); q.fillStyle = '#3ec43e'; q.fillRect(0, gy, w, 2); q.fillStyle = '#8b5a2b'; q.fillRect(0, gy + 2, w, hh - gy); q.fillStyle = '#6b4220';
     for (let y = gy + 4; y < hh; y += 4) for (let X = (y / 4) % 2 ? 0 : 3; X < w; X += 6) q.fillRect(X, y, 4, 1);

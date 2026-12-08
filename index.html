@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SONOVIA 聲音與視界</title>
-<link rel="icon" href="icon-192.png?v=4.4">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=4.4">
+<link rel="icon" href="icon-192.png?v=4.5">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=4.5">
 <meta name="apple-mobile-web-app-title" content="SONOVIA">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="style.css?v=4.4">
+<link rel="stylesheet" href="style.css?v=4.5">
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
-<header><h1><img src="logo.webp?v=4.4" alt="SONOVIA 聲音與視界" width="1000" height="593"></h1><div class="tool"><span id="ver"></span><label id="devBox">裝置 <select id="device"><option value="auto">自動</option><option value="pc">電腦</option><option value="phone">手機</option></select> <b id="devNow"></b></label><button id="btnHelp" class="ghost">使用說明</button></div></header>
+<header><h1><img src="logo.webp?v=4.5" alt="SONOVIA 聲音與視界" width="1000" height="593"></h1><div class="tool"><span id="ver"></span><label id="devBox">裝置 <select id="device"><option value="auto">自動</option><option value="pc">電腦</option><option value="phone">手機</option></select> <b id="devNow"></b></label><button id="btnHelp" class="ghost">使用說明</button></div></header>
 <main>
 <section id="warn" class="card bad" hidden></section>
 
@@ -70,13 +70,14 @@
     </div>
   </div>
   <div id="stBox">
-    <div class="row"><b>🎞 影片樣式：<span id="stName"></span></b><button type="button" class="ghost" id="stH">看橫式</button><button type="button" class="ghost" id="stV">看直式</button><span class="hint">點下面的圖就選那一種（用你的封面和歌名畫的）</span></div>
+    <div class="row" id="stTabs"></div>
+    <div class="row"><b>🎞 <span id="stFor"></span>的樣式：<span id="stName"></span></b><button type="button" class="ghost" id="stH">看橫式</button><button type="button" class="ghost" id="stV">看直式</button><span class="hint">點下面的圖就選那一種（用你的封面和歌名畫的）</span></div>
     <div class="stwrap"><canvas id="stBig" width="16" height="9"></canvas><div id="stList"></div></div>
   </div>
   <details id="colBox"><summary>🎨 文字顏色</summary>
-    <div class="cols"><b>KTV</b><label>歌名 <input type="color" id="c_kt"></label><label>演唱／作詞／作曲 <input type="color" id="c_kc"></label><label>歌詞（還沒唱） <input type="color" id="c_ku"></label><label>歌詞（唱過） <input type="color" id="c_ks"></label><label><input type="checkbox" id="c_kAuto"> 唱過的跟封面配色</label></div>
-    <div class="cols"><span class="hint">快速套用：</span><button type="button" class="ghost" data-ktvset="#e3241b,#f7f7f2,#f7f7f2,#1b22e6">標準藍</button><button type="button" class="ghost" data-ktvset="#e6148c,#f7f7f2,#f7f7f2,#e6148c">桃紅</button><button type="button" class="ghost" data-ktvset="#0f7a3d,#f7f7f2,#f7f7f2,#0a8f45">綠</button><button type="button" class="ghost" data-ktvset="#ff7a00,#f7f7f2,#f7f7f2,#e85d00">橘</button><button type="button" class="ghost" data-ktvset="#ffd34d,#f7f7f2,#f7f7f2,#ffd34d">金黃</button><button type="button" class="ghost" data-ktvset="#7a2be0,#f7f7f2,#f7f7f2,#7a2be0">紫</button></div>
-    <div class="cols"><b>歌詞影片</b><label>歌名 <input type="color" id="c_lt"></label><label>歌詞（還沒唱） <input type="color" id="c_lu"></label><label>歌詞（唱過） <input type="color" id="c_ls"></label><label><input type="checkbox" id="c_lAuto"> 唱過的跟封面配色</label><label>光圈／裝飾 <input type="color" id="c_lr"></label><label><input type="checkbox" id="c_lrAuto"> 光圈跟封面配色</label></div>
+    <div class="cols" id="colK1"><b>KTV</b><label>歌名 <input type="color" id="c_kt"></label><label>演唱／作詞／作曲 <input type="color" id="c_kc"></label><label>歌詞（還沒唱） <input type="color" id="c_ku"></label><label>歌詞（唱過） <input type="color" id="c_ks"></label><label><input type="checkbox" id="c_kAuto"> 唱過的跟封面配色</label></div>
+    <div class="cols" id="colK2"><span class="hint">快速套用：</span><button type="button" class="ghost" data-ktvset="#e3241b,#f7f7f2,#f7f7f2,#1b22e6">標準藍</button><button type="button" class="ghost" data-ktvset="#e6148c,#f7f7f2,#f7f7f2,#e6148c">桃紅</button><button type="button" class="ghost" data-ktvset="#0f7a3d,#f7f7f2,#f7f7f2,#0a8f45">綠</button><button type="button" class="ghost" data-ktvset="#ff7a00,#f7f7f2,#f7f7f2,#e85d00">橘</button><button type="button" class="ghost" data-ktvset="#ffd34d,#f7f7f2,#f7f7f2,#ffd34d">金黃</button><button type="button" class="ghost" data-ktvset="#7a2be0,#f7f7f2,#f7f7f2,#7a2be0">紫</button></div>
+    <div id="colL"></div>
     <div class="row"><button type="button" id="btnColReset" class="ghost">全部恢復預設</button><span class="hint">字的外框會自動配黑或白。字幕做好後在預覽馬上看得到。</span></div>
   </details>
   <details><summary>自動翻英文、寫文案（要 Gemini 免費金鑰，不填也能做影片）</summary>
@@ -169,6 +170,6 @@
   <input id="fFile" type="file" accept=".ttf,.otf,.woff,.woff2" multiple hidden>
 </dialog>
 <input id="logoFile" type="file" accept="image/*" hidden>
-<script type="module" src="app.mjs?v=4.4"></script>
+<script type="module" src="app.mjs?v=4.5"></script>
 </body>
 </html>
